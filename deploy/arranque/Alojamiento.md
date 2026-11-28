@@ -17,6 +17,12 @@ La plantilla no implementa Cognito, la API ni la aplicación TrazaLab; se coordi
 
 ## Límites de la evidencia
 
+La consola de registros consulta `GET /registros?dia=AAAA-MM-DD` con una sesión de operador. Los intervalos diarios usan la hora de Lima. La API devuelve los registros recientes primero y un cursor para leer páginas anteriores. El historial de operaciones anterior sigue en `GET /historial`, que también entrega los metadatos del despliegue verificado. La consulta HTTPS informa el código, la duración y el estado validado de `/api/health` sin exponer cuerpos de error sin validar.
+
+El grupo privado `/trazalab/panel/operaciones` en `us-east-2` conserva los registros durante 30 días. Para habilitar la captura, prepara el grupo y actualiza los permisos acotados de EC2 y GitHub con las políticas de `deploy/apagado/iam` y `deploy/publicacion/iam`. En EC2 ejecuta `sudo bash instalar-registros.sh` desde el directorio que contiene los dos archivos de `deploy/arranque/ec2`. La instalación agrega a CloudWatch Agent las fuentes filtradas de K3s, arranque, apagado, Spring Boot y PostgreSQL. El siguiente despliegue por etiqueta añade la salida de su comando SSM al mismo grupo. Las líneas con datos reservados quedan fuera del panel.
+
+Verifica que llegan registros desde EC2 antes de publicar el frontend. Con la instancia detenida comprueba que el panel aún puede consultar el grupo de registros. Ante un apagado abrupto, las últimas líneas locales pueden faltar hasta que la instancia vuelva a arrancar.
+
 El panel puede mostrar los estados que reciba de la API. No demuestra por sí solo la ejecución de pruebas de GitHub Actions ni el digest de una imagen. Registrar build, pruebas, imagen y despliegue con sus respectivas evidencias reales. La URL de CloudFront de esta pila corresponde al **panel** y es distinta de la URL de TrazaLab.
 
 El cifrado y versionado del bucket no sustituyen una política de limpieza de versiones antiguas. Antes de eliminar una pila o bucket retenido, revisar sus objetos, los registros, las dependencias de Cognito/CORS y los costos.

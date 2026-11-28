@@ -23,6 +23,39 @@
           "aws:RequestedRegion": "us-east-2"
         }
       }
+    },
+    {
+      "Sid": "DescubrirGrupoDeRegistros",
+      "Effect": "Allow",
+      "Action": "logs:DescribeLogGroups",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "PrepararGrupoDeRegistros",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:DescribeLogStreams"
+      ],
+      "Resource": "arn:aws:logs:us-east-2:970909363773:log-group:/trazalab/panel/operaciones"
+    },
+    {
+      "Sid": "PublicarRegistrosDeOperacion",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": [
+        "arn:aws:logs:us-east-2:970909363773:log-group:/trazalab/panel/operaciones:log-stream:host/*",
+        "arn:aws:logs:us-east-2:970909363773:log-group:/trazalab/panel/operaciones:log-stream:*/i-08eb755e51c5be97b/desplegar/stdout",
+        "arn:aws:logs:us-east-2:970909363773:log-group:/trazalab/panel/operaciones:log-stream:*/i-08eb755e51c5be97b/desplegar/stderr"
+      ]
     }
   ]
 }

@@ -1,0 +1,80 @@
+{
+  "agent": {
+    "region": "us-east-2",
+    "usage_data": false
+  },
+  "logs": {
+    "force_flush_interval": 2,
+    "logs_collected": {
+      "journald": {
+        "collect_list": [
+          {
+            "units": ["k3s.service"],
+            "log_group_name": "/trazalab/panel/operaciones",
+            "log_stream_name": "host/k3s",
+            "filters": [
+              {
+                "type": "include",
+                "expression": "(^|msg=\")(Starting k3s v[0-9a-zA-Z.+-]+( \\([0-9a-f]+\\))?|k3s is up and running|Kube API server is now running|ETCD server is now running)\"?$"
+              }
+            ]
+          },
+          {
+            "units": ["trazalab-recuperar-arranque.service"],
+            "log_group_name": "/trazalab/panel/operaciones",
+            "log_stream_name": "host/arranque",
+            "filters": [
+              {
+                "type": "include",
+                "expression": "^(La recuperaci[oó]n requiere root y un identificador de arranque legible|El directorio local de recuperación no tiene permisos seguros|El contador local de recuperación no (tiene permisos seguros|es válido)|Se agotaron los intentos de recuperación automática; requiere conciliación manual|Falta la biblioteca local protegida del coordinador|Falta la identidad esperada de EC2|Las replicas existentes no coinciden con los estados esperados|No se pudo liberar el permiso sin cambios de servicios|La recuperación cambió servicios y no terminó; se detiene el temporizador para conciliación manual|El permiso de arranque no coincide; no se modificaran las replicas|Las replicas cambiaron a un estado no previsto|El volumen PostgreSQL no esta montado y retenido como se esperaba|El permiso de arranque dejo de ser verificable antes de activar TrazaLab|No se pudo confirmar la recuperacion y el permiso de arranque|TrazaLab y PostgreSQL estan listos despues del arranque de EC2)\\.$"
+              }
+            ]
+          },
+          {
+            "units": ["trazalab-apagado.service"],
+            "log_group_name": "/trazalab/panel/operaciones",
+            "log_stream_name": "host/apagado",
+            "filters": [
+              {
+                "type": "include",
+                "expression": "^(El control requiere root y un identificador de arranque legible|Faltan los componentes locales protegidos del apagado|Falta la instancia o el identificador de arranque esperado|No se pudo obtener una observación válida de actividad; no se apagará|El directorio del bloqueo local no tiene permisos seguros|El bloqueo local de operación no existe o no pertenece a root|Estado de recuperación incierto; se conserva el bloqueo externo para conciliación|No se pudo liberar el coordinador tras encontrar el bloqueo local ocupado|El permiso externo no coincide; no se iniciará el drenaje|La aplicación no confirmó el drenaje y la inactividad completa|Las réplicas actuales no coinciden con el estado operativo esperado|El volumen persistente no está montado y retenido como se esperaba|El permiso externo cambió antes del cierre; se cancelará la parada|La aplicación no terminó dentro del plazo de cierre|El permiso externo dejó de ser verificable antes de detener PostgreSQL|PostgreSQL no terminó dentro del plazo de cierre|No se confirmó la persistencia de PostgreSQL y la propiedad del permiso antes del apagado|No se pudo confirmar la programación de la parada; el bloqueo se conserva|Parada ordenada programada; el permiso se conserva hasta confirmar EC2 en stopped)\\.$"
+              }
+            ]
+          }
+        ]
+      },
+      "files": {
+        "collect_list": [
+          {
+            "file_path": "/var/log/pods/default_trazalab-*_*/trazalab/[0-9]*.log",
+            "log_group_name": "/trazalab/panel/operaciones",
+            "log_stream_name": "host/trazalab",
+            "publish_multi_logs": true,
+            "timestamp_format": "%Y-%m-%dT%H:%M:%S.%fZ",
+            "timezone": "UTC",
+            "filters": [
+              {
+                "type": "include",
+                "expression": "^\\S+ (stdout|stderr) F .* (trazalab\\.(arranque|chequeos)|[a-zA-Z0-9.$]*TrazalabApplication|[a-zA-Z0-9.$]*(TomcatWebServer|GracefulShutdown|HikariDataSource)) - (Iniciando TrazaLab\\.|TrazaLab está listo para recibir solicitudes\\.|No se pudo iniciar TrazaLab\\.|Started TrazalabApplication in [0-9.]+ seconds \\(process running for [0-9.]+\\)|Tomcat (initialized with port [0-9]+ \\(http\\)|started on port [0-9]+ \\(http\\) with context path '[a-zA-Z0-9/_-]*')|Commencing graceful shutdown\\. Waiting for active requests to complete|Graceful shutdown complete|HikariPool-[0-9]+ - (Starting\\.\\.\\.|Start completed\\.|Shutdown initiated\\.\\.\\.|Shutdown completed\\.)|Conexión a la base de datos '[a-zA-Z0-9_-]+'\\: \\[OK\\]|Conectividad a la API \\(http://localhost:[0-9]+/api/health\\)\\: (\\[OK\\]|\\[ERROR\\] HTTP [0-9]{3}|interrumpida))$"
+              }
+            ]
+          },
+          {
+            "file_path": "/var/log/pods/default_trazalab-postgres-*_*/postgres/[0-9]*.log",
+            "log_group_name": "/trazalab/panel/operaciones",
+            "log_stream_name": "host/postgres",
+            "publish_multi_logs": true,
+            "timestamp_format": "%Y-%m-%dT%H:%M:%S.%fZ",
+            "timezone": "UTC",
+            "filters": [
+              {
+                "type": "include",
+                "expression": "^\\S+ (stdout|stderr) F [0-9 :.\\-]+ [A-Z]+ \\[[0-9]+\\] (LOG|FATAL): +(starting PostgreSQL [0-9.]+ [a-zA-Z0-9 ._(),+~/-]+ compiled by [a-zA-Z0-9 ._(),+~/-]+, [0-9]+-bit|database system (is (ready to accept (read-only )?connections|shut down|starting up|shutting down)|was shut down at [0-9 :.-]+ [A-Z]+)|received (fast|smart|immediate) shutdown request|aborting any active transactions|shutting down)$"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
