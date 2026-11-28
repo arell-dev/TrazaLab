@@ -5,48 +5,79 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <title>Encendido | TrazaLab</title>
+  <title>Consola de inicio | TrazaLab</title>
 </head>
 <body>
-  <div class="distribucion">
-    <aside id="panel-historial" class="panel-historial" hidden>
-      <details open>
-        <summary>Historial por día</summary>
-        <nav id="dias" aria-label="Seleccionar día del historial"></nav>
-      </details>
-    </aside>
   <main class="panel">
-    <div class="consola">
-      <button id="abrir-historial" class="abrir-historial" type="button" aria-controls="panel-historial" aria-expanded="false" hidden><span class="icono-menu" aria-hidden="true"></span> Historial</button>
-      <h1>TrazaLab — Consola de inicio</h1>
-      <p class="instruccion">Inicia sesión para consultar el estado y encender el sistema.</p>
-      <div class="separador" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <p class="etiqueta">Estado: <span id="indicador">Sin conexión</span></p>
-      <section id="temporizador" class="temporizador" aria-labelledby="titulo-temporizador" hidden>
-        <div class="temporizador-lectura">
-          <h2 id="titulo-temporizador">Apagado automático</h2>
-          <span id="cuenta-regresiva-pendiente" class="cuenta-regresiva">--:--</span>
-          <time id="cuenta-regresiva" class="cuenta-regresiva" datetime="PT0S" hidden>00:00</time>
-        </div>
-        <p id="nota-temporizador" class="nota-temporizador" aria-live="polite">Se reinicia con actividad autenticada en TrazaLab.</p>
-      </section>
-      <section id="despliegue" class="despliegue" aria-label="Último despliegue verificado" hidden></section>
-      <section class="area-eventos" aria-labelledby="titulo-eventos">
-        <h2 id="titulo-eventos" class="titulo-eventos">Historial de operaciones</h2>
-        <ol id="eventos" class="eventos" aria-label="Historial de operaciones"></ol>
-        <p id="mensaje" class="mensaje" role="status" aria-live="polite">Comprobando configuración…</p>
-      </section>
-      <div class="acciones" aria-label="Acciones del sistema">
+    <header class="cabecera">
+      <h1>TrazaLab <span>Consola de inicio</span></h1>
+      <div class="acciones" role="group" aria-label="Acciones del sistema">
         <button id="ingresar" type="button" hidden>Iniciar sesión</button>
         <button id="encender" type="button" hidden>Encender TrazaLab</button>
-        <button id="verificar" type="button" hidden>Actualizar estado</button>
         <a id="abrir" hidden>Abrir TrazaLab</a>
+        <button id="verificar" type="button" hidden>Actualizar estado</button>
         <button id="salir" type="button" hidden>Cerrar sesión</button>
       </div>
-      <p id="nota-historial" class="nota">Inicia sesión para consultar el historial de operaciones.</p>
+    </header>
+
+    <div class="resumen">
+      <section class="estado-servidor">
+        <h2>Estado del servidor</h2>
+        <div class="lectura-estado">
+          <p id="indicador" class="indicador">Sin conexión</p>
+          <code id="estado-ec2" hidden></code>
+        </div>
+        <p id="mensaje" class="mensaje" role="status">Comprobando configuración…</p>
+        <details id="consulta-salud" hidden>
+          <summary>Última consulta HTTPS</summary>
+          <dl id="detalle-consulta"></dl>
+        </details>
+      </section>
+      <section id="temporizador" class="temporizador" hidden>
+        <h2>Apagado por inactividad</h2>
+        <div class="temporizador-lectura">
+          <span id="cuenta-regresiva-pendiente" class="cuenta-regresiva">--:--</span>
+          <time id="cuenta-regresiva" class="cuenta-regresiva" datetime="PT0S" hidden>00:00</time>
+          <span class="umbral-temporizador">Umbral de 30 min</span>
+        </div>
+        <p id="nota-temporizador" class="nota-temporizador" role="status"></p>
+      </section>
     </div>
+
+    <section id="despliegue" class="despliegue" hidden></section>
+
+    <section id="panel-registros" class="panel-registros" hidden>
+      <div class="cabecera-registros">
+        <h2>Registros de operación</h2>
+        <button id="abrir-historial" class="abrir-historial" type="button" aria-controls="panel-historial" aria-expanded="false">
+          <span class="icono-menu" aria-hidden="true"></span> Historial
+        </button>
+      </div>
+      <div class="distribucion-registros">
+        <aside id="panel-historial" class="panel-historial">
+          <label for="fecha-registros">Día del historial</label>
+          <input id="fecha-registros" type="date">
+          <nav id="dias" aria-label="Días con eventos anteriores" hidden></nav>
+        </aside>
+        <div class="area-eventos">
+          <h3 id="titulo-eventos" class="titulo-eventos"></h3>
+          <div class="terminal" role="group" aria-label="Salida de la consola" tabindex="0">
+            <ol id="eventos" class="eventos" role="list"></ol>
+            <p id="nota-registros" class="nota" role="status"></p>
+          </div>
+          <div class="acciones-registros">
+            <button id="registros-recientes" type="button" hidden>Volver a los recientes</button>
+            <button id="cargar-registros" type="button" hidden>Cargar anteriores</button>
+          </div>
+          <details id="historial-anterior" class="historial-anterior" hidden>
+            <summary>Historial anterior</summary>
+            <ol id="eventos-anteriores" class="eventos" role="list"></ol>
+          </details>
+          <p id="nota-historial" class="nota" role="status" hidden></p>
+        </div>
+      </div>
+    </section>
   </main>
-  </div>
   <script type="module" src="/src/app.js"></script>
 </body>
 </html>

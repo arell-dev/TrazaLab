@@ -1,125 +1,99 @@
 const mensaje = document.querySelector('#mensaje');
-const eventos = document.querySelector('#eventos');
 const indicador = document.querySelector('#indicador');
-const nota = document.querySelector('#nota-historial');
+const estadoEc2 = document.querySelector('#estado-ec2');
 const despliegue = document.querySelector('#despliegue');
-const panelHistorial = document.querySelector('#panel-historial');
-const diasHistorial = document.querySelector('#dias');
-const tituloEventos = document.querySelector('#titulo-eventos');
-const abrirHistorial = document.querySelector('#abrir-historial');
+const consultaSalud = document.querySelector('#consulta-salud');
+const detalleConsulta = document.querySelector('#detalle-consulta');
 const temporizador = document.querySelector('#temporizador');
 const cuentaRegresiva = document.querySelector('#cuenta-regresiva');
 const cuentaRegresivaPendiente = document.querySelector('#cuenta-regresiva-pendiente');
 const notaTemporizador = document.querySelector('#nota-temporizador');
-const formatoDuracion = typeof Intl.DurationFormat === 'function'
-  ? new Intl.DurationFormat('es-PE', { style: 'digital', minutes: '2-digit', seconds: '2-digit' })
-  : undefined;
-let diaSeleccionado;
-
-function cerrarMenuMovil() {
-  panelHistorial.classList.remove('abierto');
-  abrirHistorial.setAttribute('aria-expanded', 'false');
-}
-
-abrirHistorial.onclick = () => {
-  const abierto = panelHistorial.classList.toggle('abierto');
-  abrirHistorial.setAttribute('aria-expanded', String(abierto));
-};
-
-document.addEventListener('keydown', evento => {
-  if (evento.key === 'Escape' && panelHistorial.classList.contains('abierto')) {
-    cerrarMenuMovil();
-    abrirHistorial.focus();
-  }
+const repositorio = 'https://github.com/arell-dev/TrazaLab';
+const formatoFecha = new Intl.DateTimeFormat('es-PE', {
+  dateStyle: 'short',
+  timeStyle: 'medium',
+  timeZone: 'America/Lima'
 });
 
-export function mostrarHistorial(registros) {
-  const dias = new Map();
-  const formato = new Intl.DateTimeFormat('es-PE', { timeStyle: 'medium' });
-  const formatoDia = new Intl.DateTimeFormat('es-PE', { dateStyle: 'full' });
+let despliegueVisible;
 
-  for (const registro of registros) {
-    if (!registro || typeof registro.fecha !== 'string' || typeof registro.mensaje !== 'string') {
-      continue;
-    }
-    const fecha = new Date(registro.fecha);
-    if (Number.isNaN(fecha.getTime())) {
-      continue;
-    }
-    const dia = formatoDia.format(fecha);
-    if (!dias.has(dia)) {
-      dias.set(dia, []);
-    }
-    dias.get(dia).push({ fecha, texto: registro.mensaje, fechaOriginal: registro.fecha });
-  }
-  if (!dias.has(diaSeleccionado)) {
-    diaSeleccionado = dias.keys().next().value;
-  }
-  panelHistorial.hidden = false;
-  abrirHistorial.hidden = false;
-  const botones = [];
-  function seleccionarDia(dia) {
-    diaSeleccionado = dia;
-    tituloEventos.textContent = dia;
-    for (const boton of botones) {
-      boton.setAttribute('aria-current', boton.dataset.dia === dia ? 'date' : 'false');
-    }
-    const items = dias.get(dia).map(registro => {
-      const item = document.createElement('li');
-      const hora = document.createElement('time');
-      hora.className = 'evento-hora';
-      hora.dateTime = registro.fechaOriginal;
-      hora.textContent = formato.format(registro.fecha);
-      item.append(hora, document.createTextNode(registro.texto));
-      return item;
-    });
-    eventos.replaceChildren(...items);
-  }
-  for (const dia of dias.keys()) {
-    const boton = document.createElement('button');
-    boton.type = 'button';
-    boton.dataset.dia = dia;
-    boton.textContent = dia;
-    boton.addEventListener('click', () => {
-      seleccionarDia(dia);
-      cerrarMenuMovil();
-    });
-    botones.push(boton);
-  }
-  diasHistorial.replaceChildren(...botones);
-  if (diaSeleccionado) {
-    seleccionarDia(diaSeleccionado);
-  } else {
-    eventos.replaceChildren();
-    tituloEventos.textContent = 'Historial de operaciones';
-  }
-  nota.textContent = dias.size ? 'Se muestran los eventos del día seleccionado.' : 'Aún no hay eventos registrados.';
+function crearCampo(nombre, valor) {
+  const campo = document.createElement('div');
+  const etiqueta = document.createElement('dt');
+  const contenido = document.createElement('dd');
+  etiqueta.textContent = nombre;
+  contenido.append(valor);
+  campo.append(etiqueta, contenido);
+  return campo;
+}
+
+function crearEnlace(texto, ruta) {
+  const enlace = document.createElement('a');
+  enlace.textContent = texto;
+  enlace.href = repositorio + ruta;
+  return enlace;
 }
 
 export function mostrarDespliegue(datos) {
-  despliegue.hidden = false;
-  if (!datos || !/^v\d+\.\d+\.\d+$/.test(datos.version || '') || !/^[a-f0-9]{40}$/.test(datos.commit || '') || !/^sha256:[a-f0-9]{64}$/.test(datos.digest || '') || Number.isNaN(Date.parse(datos.fecha))) {
-    despliegue.textContent = 'Último despliegue verificado: información no disponible.';
+  const clave = datos ? [datos.version, datos.fecha, datos.commit, datos.digest].join('|') : null;
+  if (!despliegue.hidden && clave === despliegueVisible) {
     return;
   }
-  const fecha = new Intl.DateTimeFormat('es-PE', { dateStyle: 'short', timeStyle: 'medium' }).format(new Date(datos.fecha));
+
+  despliegueVisible = clave;
+  despliegue.hidden = false;
   const titulo = document.createElement('h2');
-  const lista = document.createElement('dl');
   titulo.textContent = 'Último despliegue verificado';
-  for (const [nombre, valor] of [['Versión', datos.version], ['Fecha', fecha], ['Commit', datos.commit], ['Digest de imagen', datos.digest]]) {
-    const campo = document.createElement('div');
-    const etiqueta = document.createElement('dt');
-    const contenido = document.createElement('dd');
-    etiqueta.textContent = nombre;
-    contenido.textContent = valor;
-    campo.append(etiqueta, contenido);
-    lista.append(campo);
+
+  if (!datos || !/^v\d+\.\d+\.\d+$/.test(datos.version || '') || !/^[a-f0-9]{40}$/.test(datos.commit || '') || !/^sha256:[a-f0-9]{64}$/.test(datos.digest || '') || Number.isNaN(Date.parse(datos.fecha))) {
+    const nota = document.createElement('p');
+    nota.className = 'nota';
+    nota.textContent = 'Información no disponible.';
+    despliegue.replaceChildren(titulo, nota);
+    return;
   }
+
+  const lista = document.createElement('dl');
+  const fecha = document.createElement('time');
+  fecha.dateTime = datos.fecha;
+  fecha.textContent = formatoFecha.format(new Date(datos.fecha));
+  lista.append(
+    crearCampo('Versión', crearEnlace(datos.version, `/releases/tag/${datos.version}`)),
+    crearCampo('Fecha (Lima)', fecha),
+    crearCampo('Commit', crearEnlace(datos.commit, `/commit/${datos.commit}`)),
+    crearCampo('Digest de imagen', datos.digest)
+  );
   despliegue.replaceChildren(titulo, lista);
 }
 
-export function mostrarErrorHistorial() {
-  nota.textContent = 'No se pudo cargar el historial de operaciones. Puedes actualizar el estado.';
+export function ocultarDespliegue() {
+  despliegue.hidden = true;
+  despliegue.replaceChildren();
+}
+
+export function mostrarConsulta(consulta) {
+  consultaSalud.hidden = !consulta;
+  if (!consulta) {
+    detalleConsulta.replaceChildren();
+    consultaSalud.open = false;
+    return;
+  }
+
+  const campos = [
+    crearCampo('Ruta', consulta.ruta),
+    crearCampo('HTTP', consulta.codigoHttp == null ? 'Sin respuesta' : String(consulta.codigoHttp)),
+    crearCampo('Duración', `${consulta.duracionMs} ms`),
+    crearCampo('Respuesta', consulta.respuesta ? JSON.stringify(consulta.respuesta) : 'No disponible')
+  ];
+  if (consulta.motivo) {
+    campos.push(crearCampo('Motivo', consulta.motivo));
+  }
+  detalleConsulta.replaceChildren(...campos);
+}
+
+export function mostrarEstadoEc2(estado) {
+  estadoEc2.hidden = !estado;
+  estadoEc2.textContent = estado ? `EC2 ${estado}` : '';
 }
 
 export function mostrarTemporizador(segundosRestantes, mensaje, estado = 'contando') {
@@ -139,14 +113,6 @@ export function mostrarTemporizador(segundosRestantes, mensaje, estado = 'contan
   const minutos = Math.floor(segundosRestantes / 60);
   const segundos = segundosRestantes % 60;
   cuentaRegresiva.dateTime = `PT${minutos}M${segundos}S`;
-  if (formatoDuracion) {
-    const partes = formatoDuracion.formatToParts({ minutes: minutos, seconds: segundos });
-    const minutosFormateados = partes.find((parte) => parte.unit === 'minute')?.value;
-    const segundosFormateados = partes.find((parte) => parte.unit === 'second')?.value;
-    cuentaRegresiva.textContent = `${minutosFormateados}:${segundosFormateados}`;
-    return;
-  }
-
   cuentaRegresiva.textContent = `${String(minutos).padStart(2, '0')}:${String(segundos).padStart(2, '0')}`;
 }
 
@@ -155,27 +121,13 @@ export function ocultarTemporizador() {
   temporizador.removeAttribute('data-estado');
   cuentaRegresiva.hidden = true;
   cuentaRegresivaPendiente.hidden = false;
-  notaTemporizador.textContent = 'Se reinicia con actividad autenticada en TrazaLab.';
+  notaTemporizador.textContent = '';
 }
 
-export function ocultarHistorial() {
-  eventos.replaceChildren();
-  diasHistorial.replaceChildren();
-  panelHistorial.hidden = true;
-  abrirHistorial.hidden = true;
-  cerrarMenuMovil();
-  diaSeleccionado = undefined;
-  tituloEventos.textContent = 'Historial de operaciones';
-  despliegue.hidden = true;
-  despliegue.textContent = '';
-  nota.textContent = 'Inicia sesión para consultar el historial de operaciones.';
-}
-
-export function mostrar(texto, estado = 'espera') {
-  if (mensaje.textContent === texto) {
-    return;
+export function mostrar(texto, estilo = 'espera', estado = 'En espera') {
+  if (mensaje.textContent !== texto) {
+    mensaje.textContent = texto;
   }
-  mensaje.textContent = texto;
-  indicador.dataset.estado = estado;
-  indicador.textContent = estado === 'disponible' ? 'Disponible' : estado === 'error' ? 'Atención' : estado === 'conectado' ? 'Conectado' : 'En espera';
+  indicador.dataset.estado = estilo;
+  indicador.textContent = estado;
 }
