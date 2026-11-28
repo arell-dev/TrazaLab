@@ -98,6 +98,12 @@
       "Resource": "arn:aws:logs:us-east-2:970909363773:log-group:/aws/lambda/trazalab-panel-control-control:log-stream:despliegues-verificados"
     },
     {
+      "Sid": "RegistrarComandoDeDespliegue",
+      "Effect": "Allow",
+      "Action": "logs:PutLogEvents",
+      "Resource": "arn:aws:logs:us-east-2:970909363773:log-group:/trazalab/panel/operaciones:log-stream:despliegues"
+    },
+    {
       "Sid": "EjecutarSoloDocumentoTrazaLab",
       "Effect": "Allow",
       "Action": "ssm:SendCommand",

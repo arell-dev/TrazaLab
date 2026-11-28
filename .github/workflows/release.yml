@@ -283,31 +283,67 @@ jobs:
         shell: bash
         env:
           DIGEST: ${{ steps.imagen.outputs.digest }}
+          COMMIT_DESPLEGADO: ${{ needs.validar.outputs.commit }}
         run: |
           set -euo pipefail
           [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
           test -n "$(git ls-files deploy/k3s)"
           manifiestos=$(git ls-files -z deploy/k3s | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d ' ' -f 1)
           [[ "$manifiestos" =~ ^[a-f0-9]{64}$ ]]
+          grupo_registros='/trazalab/panel/operaciones'
+          registrar_comando() {
+            local tipo=$1 estado=$2
+            local eventos
+            if ! eventos=$(python3 - "$comando" "$tipo" "$estado" <<'PY'
+          import datetime
+          import json
+          import os
+          import sys
+
+          comando, tipo, estado = sys.argv[1:]
+          ahora = datetime.datetime.now(datetime.timezone.utc)
+          evento = {
+              "tipo": tipo,
+              "fecha": ahora.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+              "version": os.environ["VERSION"],
+              "commit": os.environ["COMMIT_DESPLEGADO"],
+              "digest": os.environ["DIGEST"],
+              "comandoSsm": comando,
+          }
+          if estado:
+              evento["estadoSsm"] = estado
+          print(json.dumps([{
+              "timestamp": int(ahora.timestamp() * 1000),
+              "message": "TRAZALAB_EVENTO " + json.dumps(evento, separators=(",", ":")),
+          }]))
+          PY
+            ) || ! AWS_MAX_ATTEMPTS=2 aws logs put-log-events --log-group-name "$grupo_registros" --log-stream-name despliegues --log-events "$eventos" --cli-connect-timeout 3 --cli-read-timeout 5 >/dev/null; then
+              echo '::warning::No se pudo registrar el estado del comando SSM en el panel.'
+            fi
+          }
           echo 'DESPLIEGUE_SSM_INTENTADO=true' >> "$GITHUB_ENV"
-          comando=$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name "$DOCUMENT_NAME" --document-version "$DOCUMENT_VERSION" --parameters "Digest=$DIGEST,Version=$VERSION,ManifestHash=$manifiestos,InstanceId=$INSTANCE_ID" --timeout-seconds 1800 --query 'Command.CommandId' --output text)
+          comando=$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name "$DOCUMENT_NAME" --document-version "$DOCUMENT_VERSION" --parameters "Digest=$DIGEST,Version=$VERSION,ManifestHash=$manifiestos,InstanceId=$INSTANCE_ID" --timeout-seconds 1800 --cloud-watch-output-config "CloudWatchOutputEnabled=true,CloudWatchLogGroupName=$grupo_registros" --query 'Command.CommandId' --output text)
           [[ "$comando" =~ ^[a-f0-9-]{36}$ ]]
           printf 'DESPLIEGUE_SSM_ID=%s\n' "$comando" >> "$GITHUB_ENV"
           echo "Comando de despliegue: $comando"
+          registrar_comando despliegue_solicitado ''
           for intento in {1..420}; do
             estado=$(aws ssm get-command-invocation --command-id "$comando" --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || true)
             case "$estado" in
               Success)
+                registrar_comando despliegue_resultado "$estado"
                 printf 'Versión: %s\nDigest: %s\nComando SSM: %s\n' "$VERSION" "$DIGEST" "$comando" >> "$GITHUB_STEP_SUMMARY"
                 exit 0
                 ;;
               Cancelled|TimedOut|Failed|Cancelling)
+                registrar_comando despliegue_resultado "$estado"
                 echo "El despliegue terminó con estado $estado; consultar SSM $comando." >&2
                 exit 1
                 ;;
             esac
             sleep 5
           done
+          registrar_comando despliegue_resultado SinConfirmar
           echo "El despliegue excedió el tiempo de espera; consultar SSM $comando." >&2
           exit 1
 
