@@ -70,7 +70,7 @@ Resources:
       UserPoolId: !Ref Usuarios
       Scopes:
         - ScopeName: iniciar
-          ScopeDescription: Consultar estado y temporizador, y solicitar encendido
+          ScopeDescription: Consultar estado, temporizador y registros, y solicitar encendido
   Cliente:
     Type: AWS::Cognito::UserPoolClient
     DependsOn: Scopes
@@ -105,6 +105,26 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       RetentionInDays: 7
+  RegistrosOperativos:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /trazalab/panel/operaciones
+      RetentionInDays: 30
+  RegistroHttps:
+    Type: AWS::Logs::LogStream
+    Properties:
+      LogGroupName: !Ref RegistrosOperativos
+      LogStreamName: panel/https
+  RegistroEc2:
+    Type: AWS::Logs::LogStream
+    Properties:
+      LogGroupName: !Ref RegistrosOperativos
+      LogStreamName: panel/ec2
+  RegistroDespliegues:
+    Type: AWS::Logs::LogStream
+    Properties:
+      LogGroupName: !Ref RegistrosOperativos
+      LogStreamName: despliegues
   RolFuncion:
     Type: AWS::IAM::Role
     Metadata:
@@ -164,10 +184,20 @@ Resources:
                 Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-control:*'
               - Effect: Allow
                 Action: logs:FilterLogEvents
-                Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-control:*'
+                Resource:
+                  - !GetAtt FuncionLogs.Arn
+                  - !GetAtt RegistrosOperativos.Arn
+              - Effect: Allow
+                Action: logs:PutLogEvents
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${RegistrosOperativos}:log-stream:${RegistroHttps}'
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${RegistrosOperativos}:log-stream:${RegistroEc2}'
   Funcion:
     Type: AWS::Lambda::Function
-    DependsOn: FuncionLogs
+    DependsOn:
+      - FuncionLogs
+      - RegistroHttps
+      - RegistroEc2
     Metadata:
       com.aws.cloudformation.Context:
         why: Autoriza y controla una sola instancia sin exponer el SDK al navegador.
@@ -193,6 +223,7 @@ Resources:
           CUENTA_AWS: !Ref AWS::AccountId
           COORDINADOR_TABLA: !Ref Coordinador
           HISTORIAL_GRUPO: !Ref FuncionLogs
+          REGISTROS_GRUPO: !Ref RegistrosOperativos
   Api:
     Type: AWS::ApiGatewayV2::Api
     Metadata:
@@ -272,6 +303,16 @@ Resources:
       AuthorizationScopes:
         - trazalab/iniciar
       Target: !Sub 'integrations/${Integracion}'
+  Registros:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'GET /registros'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref Autorizador
+      AuthorizationScopes:
+        - trazalab/iniciar
+      Target: !Sub 'integrations/${Integracion}'
   PermisoApiEstado:
     Type: AWS::Lambda::Permission
     Properties:
@@ -300,6 +341,13 @@ Resources:
       FunctionName: !Ref Funcion
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/$default/GET/historial'
+  PermisoApiRegistros:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Funcion
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/$default/GET/registros'
   Coordinador:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Retain

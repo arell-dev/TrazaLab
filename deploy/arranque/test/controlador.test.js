@@ -13,6 +13,8 @@ const configuracion = {
   region: 'us-east-2'
 };
 
+const saludDisponible = { ruta: '/api/health', codigoHttp: 200, duracionMs: 9, respuesta: { estado: 'disponible' }, motivo: null };
+
 function preparar(ajustes = {}) {
   const llamadas = [];
   const operaciones = [];
@@ -23,7 +25,7 @@ function preparar(ajustes = {}) {
     listarGrupos: async () => ['operadores'],
     consultarInstancia: async id => { llamadas.push(['consultar', id]); return llamadas.filter(llamada => llamada[0] === 'consultar').length === 1 ? 'stopped' : 'pending'; },
     iniciarInstancia: async id => { llamadas.push(['iniciar', id]); },
-    consultarSalud: async () => true,
+    consultarSalud: async () => saludDisponible,
     consultarDespliegue: async () => null,
     coordinador: {
       adquirir: async (operacion, instancia) => { operaciones.push(['adquirir', operacion, instancia]); return 'propietario-1'; },
@@ -220,21 +222,27 @@ test('ignora eventos de otra cuenta o instancia', async () => {
 });
 
 test('no considera disponible una instancia ejecutándose si falla la salud', async () => {
-  const { controlador, evento } = preparar({ consultarInstancia: async () => 'running', consultarSalud: async () => false });
+  const informe = { ruta: '/api/health', codigoHttp: 504, duracionMs: 13, respuesta: null, motivo: 'El servidor respondió HTTP 504.' };
+  const consultados = [];
+  const { controlador, evento } = preparar({
+    consultarInstancia: async () => 'running',
+    consultarSalud: async () => informe,
+    registros: { registrarConsulta: async consulta => consultados.push(consulta) }
+  });
 
   evento.routeKey = 'GET /estado';
   const respuesta = await controlador(evento);
   assert.equal(respuesta.statusCode, 200);
-  assert.equal(JSON.parse(respuesta.body).estado, 'comprobando');
-
+  assert.deepEqual(JSON.parse(respuesta.body), { estado: 'comprobando', instancia: 'running', consulta: informe });
+  assert.deepEqual(consultados, [informe]);
 });
 
 test('responde disponible solo cuando EC2 y la aplicación están listas', async () => {
-  const { controlador, evento } = preparar({ consultarInstancia: async () => 'running', consultarSalud: async () => true });
+  const { controlador, evento } = preparar({ consultarInstancia: async () => 'running' });
 
   evento.routeKey = 'GET /estado';
   const respuesta = await controlador(evento);
-  assert.equal(JSON.parse(respuesta.body).estado, 'disponible');
+  assert.deepEqual(JSON.parse(respuesta.body), { estado: 'disponible', instancia: 'running', consulta: saludDisponible });
   assert.equal(respuesta.headers['cache-control'], 'no-store');
 
 });
@@ -267,6 +275,28 @@ test('el historial requiere autorización y conserva el formato acordado', async
   const respuesta = await controlador(evento);
   assert.equal(respuesta.statusCode, 200);
   assert.deepEqual(JSON.parse(respuesta.body), { eventos, despliegue: null });
+});
+
+test('protege los registros y delega la paginación con el día elegido', async () => {
+  const llamadas = [];
+  const pagina = { registros: [], cursor: null };
+  const { controlador, evento } = preparar({ registros: { consultar: async (...parametros) => {
+    llamadas.push(parametros);
+    return parametros[0] ? pagina : null;
+  } } });
+
+  assert.equal((await controlador({ routeKey: 'GET /registros' })).statusCode, 403);
+  assert.deepEqual(llamadas, []);
+
+  evento.routeKey = 'GET /registros';
+  evento.queryStringParameters = { dia: '2026-11-23', cursor: 'cursor' };
+  const respuesta = await controlador(evento);
+  assert.equal(respuesta.statusCode, 200);
+  assert.deepEqual(JSON.parse(respuesta.body), pagina);
+  assert.deepEqual(llamadas, [['2026-11-23', 'cursor']]);
+
+  delete evento.queryStringParameters;
+  assert.equal((await controlador(evento)).statusCode, 400);
 });
 
 test('un fallo al registrar eventos no altera el resultado del encendido', async () => {

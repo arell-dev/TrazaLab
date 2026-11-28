@@ -1,9 +1,13 @@
-export function crearControlador({ configuracion, consultarUsuario, listarGrupos, consultarInstancia, iniciarInstancia, consultarSalud, consultarTemporizador, consultarDespliegue, coordinador, historial }) {
-  function registrar(tipo, fecha, identificador) {
+export function crearControlador({ configuracion, consultarUsuario, listarGrupos, consultarInstancia, iniciarInstancia, consultarSalud, consultarTemporizador, consultarDespliegue, coordinador, historial, registros }) {
+  async function registrar(tipo, fecha, identificador) {
     try {
-      historial?.registrar(tipo, fecha, identificador);
+      if (registros) {
+        await registros.registrarEc2(tipo, fecha, identificador);
+      } else {
+        historial?.registrar(tipo, fecha, identificador);
+      }
     } catch {
-      // El resultado de EC2 no depende del registro de eventos.
+      console.warn('No se pudo registrar la transición de EC2.');
     }
   }
 
@@ -41,30 +45,21 @@ export function crearControlador({ configuracion, consultarUsuario, listarGrupos
     return grupos.includes(configuracion.grupo);
   }
 
-  async function estadoActual() {
-    const estado = await consultarInstancia(configuracion.instancia);
-    if (estado === 'stopped') {
-      return 'detenida';
+  async function estadoActual(instancia) {
+    if (instancia !== 'running') {
+      const estados = { stopped: 'detenida', pending: 'iniciando', stopping: 'deteniendo' };
+      return { estado: estados[instancia] ?? 'no disponible', instancia: instancia ?? null };
     }
 
-    if (estado === 'pending') {
-      return 'iniciando';
+    const consulta = await consultarSalud(configuracion.salud);
+    const estado = consulta.respuesta?.estado === 'disponible' ? 'disponible' : 'comprobando';
+    try {
+      await registros?.registrarConsulta(consulta);
+    } catch {
+      console.warn('No se pudo registrar la consulta HTTPS.');
     }
 
-    if (estado === 'stopping') {
-      return 'deteniendo';
-    }
-
-    if (estado !== 'running') {
-      return 'no disponible';
-    }
-
-    if (await consultarSalud(configuracion.salud)) {
-      registrar('salud_disponible');
-      return 'disponible';
-    }
-    registrar('salud_pendiente');
-    return 'comprobando';
+    return { estado, instancia, consulta };
   }
 
   async function gestionarCambioEstado(evento) {
@@ -76,7 +71,7 @@ export function crearControlador({ configuracion, consultarUsuario, listarGrupos
     }
 
     if (['pending', 'running', 'stopping', 'stopped'].includes(estado)) {
-      registrar(`ec2_${estado}`, evento.time, evento.id);
+      await registrar(`ec2_${estado}`, evento.time, evento.id);
     }
 
     const estadoReal = await consultarInstancia(instancia);
@@ -104,7 +99,8 @@ export function crearControlador({ configuracion, consultarUsuario, listarGrupos
       }
 
       if (evento.routeKey === 'GET /estado') {
-        return responder(200, await estadoActual());
+        const instancia = await consultarInstancia(configuracion.instancia);
+        return responder(200, await estadoActual(instancia));
       }
 
       if (evento.routeKey === 'GET /temporizador') {
@@ -132,6 +128,12 @@ export function crearControlador({ configuracion, consultarUsuario, listarGrupos
         return respuesta;
       }
 
+      if (evento.routeKey === 'GET /registros') {
+        const { dia, cursor } = evento.queryStringParameters || {};
+        const pagina = await registros.consultar(dia, cursor);
+        return pagina ? responder(200, pagina) : responder(400, 'fecha o cursor no válido');
+      }
+
       if (evento.routeKey !== 'POST /iniciar') {
         return responder(404, 'no disponible');
       }
@@ -147,7 +149,7 @@ export function crearControlador({ configuracion, consultarUsuario, listarGrupos
         if (estado !== 'stopped') {
           if (estado === 'pending' || estado === 'running') {
             liberar = estado === 'running';
-            return responder(202, estado === 'pending' ? 'iniciando' : await estadoActual());
+            return responder(202, await estadoActual(estado));
           }
 
           return responder(409, 'no disponible');
@@ -155,9 +157,9 @@ export function crearControlador({ configuracion, consultarUsuario, listarGrupos
 
         try {
           await iniciarInstancia(configuracion.instancia);
-          registrar('solicitud_aceptada');
+          await registrar('solicitud_aceptada');
         } catch (error) {
-          registrar('solicitud_incierta');
+          await registrar('solicitud_incierta');
           const actual = await consultarInstancia(configuracion.instancia);
           if (actual === 'pending' || actual === 'running') {
             liberar = actual === 'running';

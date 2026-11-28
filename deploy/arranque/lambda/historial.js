@@ -2,7 +2,7 @@ import { FilterLogEventsCommand } from '@aws-sdk/client-cloudwatch-logs';
 
 const MARCADOR = 'TRAZALAB_EVENTO ';
 const diaLima = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' });
-const MENSAJES = {
+export const MENSAJES = {
   solicitud_aceptada: 'AWS aceptó la solicitud de encendido de la instancia.',
   solicitud_incierta: 'No se pudo confirmar el resultado de la solicitud de encendido.',
   ec2_pending: 'AWS notificó que la instancia empezó a iniciarse.',
