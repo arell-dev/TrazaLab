@@ -1,5 +1,6 @@
 import { InMemoryWebStorage, UserManager, WebStorageStateStore } from 'oidc-client-ts';
-import { mostrar, mostrarDespliegue, mostrarErrorHistorial, mostrarHistorial, mostrarTemporizador, ocultarHistorial, ocultarTemporizador } from './consola.js';
+import { mostrar, mostrarConsulta, mostrarDespliegue, mostrarEstadoEc2, mostrarTemporizador, ocultarDespliegue, ocultarTemporizador } from './consola.js';
+import { crearVistaRegistros } from './registros.js';
 import { consultar, crearGestorSolicitudes } from './solicitudes.js';
 import './estilos.css';
 
@@ -21,8 +22,9 @@ let mensajeActividadHasta = 0;
 const solicitudes = crearGestorSolicitudes();
 const solicitudesHistorial = crearGestorSolicitudes();
 const solicitudesTemporizador = crearGestorSolicitudes();
+let vistaRegistros;
 
-function detenerTemporizador() {
+function detenerTemporizador(ocultar = true) {
   clearTimeout(temporizadorSincronizacion);
   temporizadorSincronizacion = undefined;
   clearInterval(intervaloCuenta);
@@ -32,7 +34,9 @@ function detenerTemporizador() {
   sincronizadoEn = undefined;
   ultimoTiempoInactivo = undefined;
   mensajeActividadHasta = 0;
-  ocultarTemporizador();
+  if (ocultar) {
+    ocultarTemporizador();
+  }
 }
 
 function direccionSegura(valor, dominio) {
@@ -64,57 +68,75 @@ async function cargarConfiguracion() {
   return { ...config, api, aplicacion, cognito };
 }
 
-function estadoVisual(estado) {
+function estadoVisual({ estado, instancia, consulta }) {
+  const anterior = estadoServidor;
   estadoServidor = estado;
-  const textos = {
-    detenida: 'AWS confirma que el servidor está detenido. Puedes solicitar el encendido.',
-    iniciando: 'AWS informa que el servidor se está iniciando.',
-    comprobando: 'El servidor está encendido. Esperando la respuesta HTTPS de TrazaLab y su base de datos.',
-    disponible: 'La aplicación y la base de datos respondieron correctamente. TrazaLab está disponible.',
-    deteniendo: 'AWS indica que el servidor se está deteniendo. Inténtalo de nuevo en unos momentos.',
-    'no disponible': 'No se pudo confirmar el estado del servidor. Inténtalo de nuevo.'
+  mostrarEstadoEc2(instancia);
+  mostrarConsulta(consulta);
+  const estados = {
+    detenida: ['Detenido', 'Puedes solicitar el encendido.', 'El reloj se inicia cuando TrazaLab vuelve a estar disponible.'],
+    iniciando: ['Iniciando', 'AWS está encendiendo la instancia.', 'Esperando el arranque del servidor.'],
+    comprobando: ['Comprobando', 'Esperando la confirmación de la aplicación y su base de datos.', 'Esperando una lectura del reloj del servidor.'],
+    disponible: ['Disponible', 'TrazaLab y PostgreSQL respondieron correctamente.'],
+    deteniendo: ['Deteniendo', 'AWS está deteniendo la instancia.', 'El servidor ya está en proceso de apagado.'],
+    'no disponible': ['Atención', 'No se pudo confirmar el estado del servidor. Inténtalo de nuevo.', 'No se pudo confirmar el reloj del servidor.']
   };
-  if (estado !== 'disponible') {
-    detenerTemporizador();
+  const reconocido = Object.hasOwn(estados, estado) ? estado : 'no disponible';
+  const [titulo, descripcion, nota] = estados[reconocido];
+  if (reconocido !== 'disponible') {
+    detenerTemporizador(false);
+    mostrarTemporizador(null, nota, reconocido === 'no disponible' ? 'error' : 'espera');
+  } else if (anterior !== 'disponible') {
+    mostrarTemporizador(null, 'Consultando el reloj del servidor…', 'espera');
   }
-  const estadoReconocido = Object.hasOwn(textos, estado);
-  mostrar(estadoReconocido ? textos[estado] : textos['no disponible'], estado === 'disponible' ? 'disponible' : !estadoReconocido || estado === 'no disponible' ? 'error' : 'conectado');
+  const estilo = reconocido === 'no disponible' ? 'error' : reconocido;
+  mostrar(descripcion, estilo, titulo);
   encender.hidden = estado !== 'detenida';
   abrir.hidden = estado !== 'disponible';
 }
 
-function mostrarError(texto, error) {
+function limpiarSesion() {
+  clearTimeout(temporizador);
+  usuario = undefined;
+  estadoServidor = undefined;
+  detenerTemporizador();
+  solicitudes.invalidar();
+  solicitudesHistorial.invalidar();
+  vistaRegistros.ocultar();
+  ocultarDespliegue();
+  mostrarEstadoEc2();
+  mostrarConsulta();
   abrir.hidden = true;
   encender.hidden = true;
-  if (error?.message === 'Sesión vencida') {
-    detenerTemporizador();
-    usuario = undefined;
-    solicitudes.invalidar();
-    solicitudesHistorial.invalidar();
-    ocultarHistorial();
-    ingresar.hidden = false;
-    verificar.hidden = true;
-    salir.hidden = false;
-    mostrar('La sesión venció. Inicia sesión nuevamente.', 'error');
-    return;
+  verificar.hidden = true;
+}
+
+function manejarErrorSesion(error) {
+  const vencida = error?.message === 'Sesión vencida';
+  if (!vencida && error?.message !== 'Acceso no autorizado') {
+    return false;
   }
-  if (error?.message === 'Acceso no autorizado') {
-    detenerTemporizador();
-    usuario = undefined;
-    solicitudes.invalidar();
-    solicitudesHistorial.invalidar();
-    ocultarHistorial();
-    ingresar.hidden = false;
-    verificar.hidden = true;
-    mostrar('No se pudo autorizar el acceso. Vuelve a iniciar sesión o consulta al responsable de las cuentas.', 'error');
-    return;
+
+  limpiarSesion();
+  ingresar.hidden = false;
+  salir.hidden = false;
+  const texto = vencida
+    ? 'La sesión venció. Inicia sesión nuevamente.'
+    : 'No se pudo autorizar el acceso. Vuelve a iniciar sesión o consulta al responsable de las cuentas.';
+  mostrar(texto, 'error', 'Atención');
+  return true;
+}
+
+function mostrarError(texto, error) {
+  if (!manejarErrorSesion(error)) {
+    mostrar(texto, 'error', 'Atención');
   }
-  mostrar(texto, 'error');
 }
 
 async function iniciar() {
   const config = await cargarConfiguracion();
   let renovacionSesion;
+  let ultimaCargaHistorial = 0;
   const manager = new UserManager({
     authority: `https://cognito-idp.us-east-2.amazonaws.com/${config.userPoolId}`,
     client_id: config.clientId,
@@ -125,6 +147,26 @@ async function iniciar() {
     userStore: new WebStorageStateStore({ store: new InMemoryWebStorage() }),
     stateStore: new WebStorageStateStore({ store: window.sessionStorage })
   });
+
+  async function consultarConSesion(ruta, metodo = 'GET') {
+    if (usuario?.expired && usuario.refresh_token) {
+      const sesion = usuario;
+      renovacionSesion ??= manager.signinSilent({ silentRequestTimeoutInSeconds: 10 })
+        .catch(() => {
+          throw new Error('Sesión vencida');
+        })
+        .finally(() => {
+          renovacionSesion = undefined;
+        });
+      const renovada = await renovacionSesion;
+      if (usuario === sesion) {
+        usuario = renovada;
+      }
+    }
+    return consultar(config.api, ruta, metodo, usuario);
+  }
+
+  vistaRegistros = crearVistaRegistros({ consultar: consultarConSesion, manejarErrorSesion });
   abrir.href = config.aplicacion.href;
   if (location.search) {
     const callback = location.href;
@@ -132,11 +174,12 @@ async function iniciar() {
     usuario = await manager.signinRedirectCallback(callback);
   }
   if (!usuario) {
-    mostrar('Inicia sesión para continuar.');
+    mostrar('Inicia sesión para consultar el estado y operar el servidor.', 'espera', 'Sin conexión');
     ingresar.hidden = false;
   } else {
     salir.hidden = false;
     verificar.hidden = false;
+    mostrarTemporizador(null, 'Consultando el estado del servidor…', 'espera');
   }
   ingresar.addEventListener('click', async () => {
     ingresar.disabled = true;
@@ -153,17 +196,18 @@ async function iniciar() {
     verificar.disabled = true;
     clearTimeout(temporizador);
     try {
-      const respuesta = await solicitudes.ejecutar(() => consultar(config.api, '/iniciar', 'POST', usuario));
+      const respuesta = await solicitudes.ejecutar(() => consultarConSesion('/iniciar', 'POST'));
       if (!respuesta.vigente) {
         return;
       }
       if (respuesta.error) {
         mostrarError('No se pudo solicitar el encendido.', respuesta.error);
+        programarActualizacion(5000);
         return;
       }
-      estadoVisual(respuesta.valor.estado);
+      estadoVisual(respuesta.valor ?? {});
       inicioEspera = Date.now();
-      await actualizar();
+      await actualizar(true);
     } finally {
       encender.disabled = false;
       verificar.disabled = false;
@@ -173,7 +217,7 @@ async function iniciar() {
     verificar.disabled = true;
     try {
       inicioEspera = Date.now();
-      await actualizar();
+      await actualizar(true);
     } catch (error) {
       mostrarError('No se pudo comprobar la disponibilidad.', error);
     } finally {
@@ -181,12 +225,7 @@ async function iniciar() {
     }
   });
   salir.addEventListener('click', async () => {
-    clearTimeout(temporizador);
-    usuario = undefined;
-    detenerTemporizador();
-    solicitudes.invalidar();
-    solicitudesHistorial.invalidar();
-    ocultarHistorial();
+    limpiarSesion();
     await manager.removeUser();
     const url = new URL('/logout', config.cognito);
     url.searchParams.set('client_id', config.clientId);
@@ -195,19 +234,19 @@ async function iniciar() {
   });
 
   async function actualizarHistorial() {
-    const respuesta = await solicitudesHistorial.ejecutar(() => consultar(config.api, '/historial', 'GET', usuario));
+    ultimaCargaHistorial = Date.now();
+    const respuesta = await solicitudesHistorial.ejecutar(() => consultarConSesion('/historial'));
     if (!respuesta.vigente) {
       return;
     }
-    if (['Sesión vencida', 'Acceso no autorizado'].includes(respuesta.error?.message)) {
-      mostrarError('No se pudo cargar el historial.', respuesta.error);
+    if (manejarErrorSesion(respuesta.error)) {
       return;
     }
     if (respuesta.error || !Array.isArray(respuesta.valor?.eventos)) {
-      mostrarErrorHistorial();
+      vistaRegistros.mostrarErrorHistorial();
       return;
     }
-    mostrarHistorial(respuesta.valor.eventos);
+    vistaRegistros.mostrarHistorial(respuesta.valor.eventos);
     mostrarDespliegue(respuesta.valor.despliegue);
   }
 
@@ -259,33 +298,13 @@ async function iniciar() {
       return;
     }
 
-    const respuesta = await solicitudesTemporizador.ejecutar(async () => {
-      if (usuario.expired && usuario.refresh_token) {
-        const sesion = usuario;
-        renovacionSesion ??= manager.signinSilent({ silentRequestTimeoutInSeconds: 10 })
-          .catch(() => {
-            throw new Error('Sesión vencida');
-          })
-          .finally(() => {
-            renovacionSesion = undefined;
-          });
-        const renovada = await renovacionSesion;
-        if (usuario === sesion) {
-          usuario = renovada;
-        }
-        if (!usuario || estadoServidor !== 'disponible' || document.visibilityState === 'hidden') {
-          return;
-        }
-      }
-      return consultar(config.api, '/temporizador', 'GET', usuario);
-    });
+    const respuesta = await solicitudesTemporizador.ejecutar(() => consultarConSesion('/temporizador'));
 
     if (!respuesta.vigente) {
       return;
     }
 
-    if (['Sesión vencida', 'Acceso no autorizado'].includes(respuesta.error?.message)) {
-      mostrarError('No se pudo sincronizar el temporizador.', respuesta.error);
+    if (manejarErrorSesion(respuesta.error)) {
       return;
     }
 
@@ -298,6 +317,7 @@ async function iniciar() {
     if (!lecturaValida) {
       clearInterval(intervaloCuenta);
       intervaloCuenta = undefined;
+      lecturaTemporizador = undefined;
       mostrarTemporizador(null, 'No se pudo sincronizar el reloj de actividad del servidor.', 'error');
       programarSincronizacionTemporizador();
       return;
@@ -318,44 +338,55 @@ async function iniciar() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
+      clearTimeout(temporizador);
       clearTimeout(temporizadorSincronizacion);
       temporizadorSincronizacion = undefined;
       clearInterval(intervaloCuenta);
       intervaloCuenta = undefined;
       solicitudesTemporizador.invalidar();
-    } else {
-      sincronizarTemporizador().catch((error) => mostrarError('No se pudo sincronizar el temporizador.', error));
+    } else if (usuario) {
+      void actualizar();
+      void sincronizarTemporizador();
     }
   });
 
-  async function actualizar() {
+  function programarActualizacion(demora) {
+    if (usuario && document.visibilityState !== 'hidden') {
+      temporizador = setTimeout(() => void actualizar(), demora);
+    }
+  }
+
+  async function actualizar(forzarHistorial = false) {
     clearTimeout(temporizador);
-    const respuesta = await solicitudes.ejecutar(() => consultar(config.api, '/estado', 'GET', usuario));
+    const respuesta = await solicitudes.ejecutar(() => consultarConSesion('/estado'));
     if (!respuesta.vigente) {
       return;
     }
     if (respuesta.error) {
+      estadoVisual({ estado: 'no disponible' });
       mostrarError('No se pudo comprobar la disponibilidad.', respuesta.error);
-      return;
-    }
-    const resultado = respuesta.valor;
-    estadoVisual(resultado.estado);
-    await actualizarHistorial();
-    if (!usuario) {
-      return;
-    }
-    if (resultado.estado === 'disponible') {
-      await sincronizarTemporizador();
-    }
-    if (resultado.estado === 'iniciando' || resultado.estado === 'comprobando') {
-      inicioEspera ||= Date.now();
-      if (Date.now() - inicioEspera >= 300000) {
-        mostrar('La comprobación tardó demasiado. Puedes actualizar el estado.');
-      } else {
-        temporizador = setTimeout(() => actualizar().catch((error) => mostrarError('No se pudo comprobar la disponibilidad.', error)), 5000);
+      if (usuario) {
+        void vistaRegistros.actualizar();
+        programarActualizacion(30000);
       }
+      return;
+    }
+    const resultado = respuesta.valor ?? {};
+    const estabaDisponible = estadoServidor === 'disponible';
+    estadoVisual(resultado);
+    void vistaRegistros.actualizar();
+    if (forzarHistorial || Date.now() - ultimaCargaHistorial >= 60000) {
+      void actualizarHistorial();
+    }
+    if (resultado.estado === 'disponible' && (!estabaDisponible || forzarHistorial)) {
+      void sincronizarTemporizador();
+    }
+    if (['iniciando', 'comprobando', 'deteniendo'].includes(resultado.estado)) {
+      inicioEspera ||= Date.now();
+      programarActualizacion(Date.now() - inicioEspera < 300000 ? 5000 : 30000);
     } else {
       inicioEspera = undefined;
+      programarActualizacion(30000);
     }
   }
 

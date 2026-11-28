@@ -6,10 +6,10 @@ const fechaLima = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', y
 const FUENTES = {
   'host/k3s': 'K3s',
   'host/arranque': 'Arranque',
-  'host/apagado': 'Apagado',
-  'host/trazalab': 'Spring Boot',
-  'host/postgres': 'PostgreSQL'
+  'host/apagado': 'Apagado'
 };
+const flujoSpring = /^host\/trazalab(?:__var_log_pods_default_trazalab-[a-z\d-]+_[a-f\d-]+_trazalab_\d+\.log)?$/;
+const flujoPostgres = /^host\/postgres(?:__var_log_pods_default_trazalab-postgres-[a-z\d-]+_[a-f\d-]+_postgres_\d+\.log)?$/;
 const MARCADOR = 'TRAZALAB_EVENTO ';
 const UUID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/;
 const VERSION = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
@@ -72,7 +72,7 @@ function eventoDespliegue(mensaje) {
     return null;
   }
 
-  const detalles = `${evento.version} · commit ${evento.commit} · comando ${evento.comandoSsm}`;
+  const detalles = `${evento.version} (commit ${evento.commit}, comando ${evento.comandoSsm})`;
   if (evento.tipo === 'despliegue_solicitado') {
     return `SSM aceptó el despliegue ${detalles}`;
   }
@@ -94,6 +94,12 @@ export function crearRegistros({ cliente, grupo, instancia, reloj = Date.now }) 
     const fecha = new Date(timestamp).toISOString();
     if (Object.hasOwn(FUENTES, flujo)) {
       return { id, fecha, origen: FUENTES[flujo], mensaje: textoSeguro(mensaje) };
+    }
+
+    const origen = flujoSpring.test(flujo) ? 'Spring Boot' : flujoPostgres.test(flujo) ? 'PostgreSQL' : null;
+    if (origen) {
+      const linea = mensaje.replace(/^\S+ (?:stdout|stderr) F /u, '');
+      return { id, fecha, origen, mensaje: textoSeguro(linea) };
     }
 
     const ssm = flujo?.match(flujoSsm);
@@ -189,10 +195,10 @@ export function crearRegistros({ cliente, grupo, instancia, reloj = Date.now }) 
       return escribir('panel/ec2', { id, mensaje: MENSAJES[tipo] }, fecha);
     },
     registrarConsulta(informe) {
-      const respuesta = informe.respuesta ? ` · ${JSON.stringify(informe.respuesta)}` : '';
-      const motivo = informe.motivo ? ` · ${informe.motivo}` : '';
+      const respuesta = informe.respuesta ? ` ${JSON.stringify(informe.respuesta)}` : '';
+      const motivo = informe.motivo ? ` - ${informe.motivo}` : '';
       const codigo = informe.codigoHttp === null ? 'sin respuesta HTTP' : `HTTP ${informe.codigoHttp}`;
-      return escribir('panel/https', { mensaje: `GET ${informe.ruta} · ${codigo} · ${informe.duracionMs} ms${respuesta}${motivo}` });
+      return escribir('panel/https', { mensaje: `GET ${informe.ruta} ${codigo} (${informe.duracionMs} ms)${respuesta}${motivo}` });
     }
   };
 }

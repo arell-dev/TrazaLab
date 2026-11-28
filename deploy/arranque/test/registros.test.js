@@ -10,7 +10,7 @@ const comando = '01234567-89ab-cdef-0123-456789abcdef';
 test('consulta por día de Lima y continúa aunque CloudWatch devuelva una página vacía', async () => {
   const llamadas = [];
   const eventos = [
-    { eventId: '1', timestamp: ahora, logStreamName: 'host/postgres', message: 'database system is ready to accept connections' },
+    { eventId: '1', timestamp: ahora, logStreamName: 'host/postgres__var_log_pods_default_trazalab-postgres-666d5b954f-c6m5g_db712e70-0b85-483c-b655-45cdf96819af_postgres_0.log', message: '2026-11-29T00:20:00.0Z stdout F database system is ready to accept connections' },
     { eventId: '2', timestamp: ahora, logStreamName: `${comando}/${instancia}/desplegar/stdout`, message: 'Desplegando v0.0.13 por digest.\nCommand was: SELECT correo FROM usuario;' },
     { eventId: '3', timestamp: ahora, logStreamName: `${comando}/${instancia}/otro/stdout`, message: 'dato ajeno' },
     { eventId: '4', timestamp: ahora, logStreamName: 'host/trazalab', message: 'Authorization: Bearer reservado' }
@@ -32,6 +32,7 @@ test('consulta por día de Lima y continúa aunque CloudWatch devuelva una pági
   assert.equal(llamadas[0].endTime, Date.parse('2026-11-29T04:59:59.999Z'));
   assert.equal(llamadas[1].nextToken, 'continuación');
   assert.deepEqual(resultado.registros.map(registro => registro.origen), ['PostgreSQL', 'SSM stdout', 'Spring Boot']);
+  assert.equal(resultado.registros[0].mensaje, 'database system is ready to accept connections');
   assert.match(resultado.registros[1].mensaje, /Desplegando v0.0.13 por digest/);
   assert.equal(resultado.registros[1].comandoSsm, comando);
   assert.doesNotMatch(JSON.stringify(resultado), /SELECT|reservado"|dato ajeno/);
