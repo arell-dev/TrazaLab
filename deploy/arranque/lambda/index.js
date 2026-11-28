@@ -6,6 +6,8 @@ import { CloudWatchLogsClient } from '@aws-sdk/client-cloudwatch-logs';
 import { crearControlador } from './controlador.js';
 import { crearCoordinador } from './coordinador.js';
 import { crearHistorial } from './historial.js';
+import { crearRegistros } from './registros.js';
+import { consultarHttps } from './salud.js';
 
 const instancia = process.env.INSTANCIA_ID;
 const grupo = process.env.GRUPO_OPERADORES;
@@ -16,8 +18,12 @@ const salud = process.env.SALUD_URL;
 const cuenta = process.env.CUENTA_AWS;
 const tablaCoordinador = process.env.COORDINADOR_TABLA;
 const grupoHistorial = process.env.HISTORIAL_GRUPO;
+const grupoRegistros = process.env.REGISTROS_GRUPO;
 
 function validarConfiguracion() {
+  if (grupoRegistros !== '/trazalab/panel/operaciones') {
+    throw new Error('Grupo de registros inválido');
+  }
   if (!/^i-[a-f0-9]{8,17}$/.test(instancia || '') || !/^[\w-]+$/.test(grupo || '') || !/^[\w-]+$/.test(pool || '') || !/^[a-z0-9]+$/.test(cliente || '') || !/^[0-9]{12}$/.test(cuenta || '') || !/^[A-Za-z0-9_.-]{3,255}$/.test(tablaCoordinador || '') || !/^\/aws\/lambda\/[A-Za-z0-9_-]+$/.test(grupoHistorial || '')) {
     throw new Error('Configuración incompleta');
   }
@@ -35,61 +41,9 @@ const ec2 = new EC2Client({ region });
 const cognito = new CognitoIdentityProviderClient({ region });
 const dynamodb = DynamoDBDocumentClient.from(new DynamoDBClient({ region }));
 const coordinador = crearCoordinador({ cliente: dynamodb, tabla: tablaCoordinador });
-const historial = crearHistorial({ cliente: new CloudWatchLogsClient({ region }), grupo: grupoHistorial });
-
-async function leerEstadoSalud(url) {
-  try {
-    const respuesta = await fetch(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000) });
-
-    if (!respuesta.ok || !(respuesta.headers.get('content-type') || '').includes('application/json')) {
-      return null;
-    }
-
-    const lector = respuesta.body?.getReader();
-
-    if (!lector) {
-      return null;
-    }
-
-    const decodificador = new TextDecoder();
-    let texto = '';
-    let total = 0;
-
-    while (true) {
-      const bloque = await lector.read();
-
-      if (bloque.done) {
-        break;
-      }
-
-      total += bloque.value.byteLength;
-
-      if (total > 8192) {
-        await lector.cancel();
-        return null;
-      }
-
-      texto += decodificador.decode(bloque.value, { stream: true });
-    }
-    texto += decodificador.decode();
-
-    const cuerpo = JSON.parse(texto);
-    if (!cuerpo || typeof cuerpo !== 'object') {
-      return null;
-    }
-
-    return {
-      disponible: cuerpo.estado === 'disponible',
-      relojValido: respuesta.headers.get('x-trazalab-clock-valid'),
-      inactividadNanos: respuesta.headers.get('x-trazalab-idle-nanos'),
-      solicitudActiva: respuesta.headers.get('x-trazalab-request-active'),
-      drenando: respuesta.headers.get('x-trazalab-draining'),
-      umbralSegundos: respuesta.headers.get('x-trazalab-timeout-seconds')
-    };
-  } catch {
-    return null;
-  }
-}
+const logs = new CloudWatchLogsClient({ region });
+const historial = crearHistorial({ cliente: logs, grupo: grupoHistorial });
+const registros = crearRegistros({ cliente: logs, grupo: grupoRegistros, instancia });
 
 function convertirEnteroNoNegativo(valor) {
   if (!/^\d+$/.test(valor || '')) {
@@ -163,19 +117,21 @@ export const handler = crearControlador({
     return { fecha: item.fecha, version: item.version, commit: item.commit, digest: item.digest, comandoSsm: item.comandoSsm };
   },
   async consultarSalud(url) {
-    return (await leerEstadoSalud(url))?.disponible === true;
+    return (await consultarHttps(url)).informe;
   },
   async consultarTemporizador(url) {
     const direccion = new URL(url);
     direccion.pathname = '/api/temporizador';
-    const estado = await leerEstadoSalud(direccion);
+    const { informe, cabeceras } = await consultarHttps(direccion);
+    const solicitudActiva = cabeceras?.get('x-trazalab-request-active');
+    const drenando = cabeceras?.get('x-trazalab-draining');
 
-    if (!estado?.disponible || estado.relojValido !== 'true' || !['true', 'false'].includes(estado.solicitudActiva) || !['true', 'false'].includes(estado.drenando)) {
+    if (informe.respuesta?.estado !== 'disponible' || cabeceras?.get('x-trazalab-clock-valid') !== 'true' || !['true', 'false'].includes(solicitudActiva) || !['true', 'false'].includes(drenando)) {
       return null;
     }
 
-    const inactividadNanos = convertirEnteroNoNegativo(estado.inactividadNanos);
-    const umbralSegundos = convertirEnteroNoNegativo(estado.umbralSegundos);
+    const inactividadNanos = convertirEnteroNoNegativo(cabeceras.get('x-trazalab-idle-nanos'));
+    const umbralSegundos = convertirEnteroNoNegativo(cabeceras.get('x-trazalab-timeout-seconds'));
 
     if (inactividadNanos === null || umbralSegundos !== 1800) {
       return null;
@@ -185,11 +141,12 @@ export const handler = crearControlador({
       segundosRestantes: Math.max(0, Math.ceil(umbralSegundos - inactividadNanos / 1000000000)),
       segundosInactivo: Math.floor(inactividadNanos / 1000000000),
       inactividadNanos,
-      solicitudActiva: estado.solicitudActiva === 'true',
-      drenando: estado.drenando === 'true',
+      solicitudActiva: solicitudActiva === 'true',
+      drenando: drenando === 'true',
       umbralSegundos
     };
   },
   coordinador,
-  historial
+  historial,
+  registros
 });
