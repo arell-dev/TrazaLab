@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 
-<head th:replace="~{fragments/head :: head('Escanear equipo')}"></head>
+<head th:replace="~{fragments/head :: head('Equipos')}"></head>
 
 <body>
   <div class="app-layout">
@@ -10,37 +10,58 @@
       <div th:replace="~{fragments/header :: header}"></div>
       <main class="container-fluid app-content app-content--narrow">
         <div class="page-heading">
-          <h1>Identificar equipo</h1>
+          <h1>Equipos</h1>
         </div>
 
         <div class="row g-4 align-items-start">
           <div class="col-lg-7">
-            <section class="equipo-vista__seccion">
-              <video class="lector-camara" data-lector-video autoplay muted playsinline aria-label="Vista de la cámara para escanear el código QR" hidden></video>
-              <div class="lector-marco" data-lector-placeholder role="img" aria-label="Vista de la cámara del lector QR">
-                <span class="material-symbols-outlined lector-marco__codigo" aria-hidden="true">qr_code_2</span>
-                <span class="lector-marco__linea" aria-hidden="true"></span>
-              </div>
-              <p class="text-body-secondary mt-3 mb-3" data-lector-mensaje role="status" aria-live="polite">Inicia la cámara o escribe el código del equipo.</p>
-              <button class="btn btn-outline-primary" type="button" data-lector-iniciar>
-                <span class="material-symbols-outlined align-middle me-1" aria-hidden="true">photo_camera</span>Iniciar cámara
-              </button>
-              <button class="btn btn-outline-secondary" type="button" data-lector-detener hidden>Detener cámara</button>
+            <section class="equipo-vista__seccion" aria-labelledby="titulo-buscar-equipo">
+              <h2 class="h4 mb-3" id="titulo-buscar-equipo">Buscar un equipo</h2>
+              <form method="get" th:action="@{/equipos/buscar}" th:attr="data-busqueda-url=@{/api/computadoras/buscar}" data-lector-form data-validacion-formulario>
+                <label class="form-label" for="busqueda-equipo">QR, serie, marca, modelo o aula</label>
+                <div class="equipo-busqueda__controles">
+                  <div class="selector-equipo__campo">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg#busqueda}"></use></svg>
+                    <input class="form-control" id="busqueda-equipo" name="texto" type="search" minlength="2" maxlength="100" autocomplete="off" required
+                      placeholder="Ej. PC-001 o A0301" th:value="${textoBusqueda}" aria-controls="coincidencias-equipo" aria-describedby="busqueda-equipo-error"
+                      th:classappend="${errorBusqueda != null} ? 'is-invalid'"
+                      th:attr="aria-invalid=${errorBusqueda != null ? 'true' : null}" data-entrada-equipo
+                      data-mensaje-requerido="Escribe al menos dos caracteres para buscar un equipo.">
+                  </div>
+                  <button class="btn btn-primary equipo-accion" type="submit">Buscar</button>
+                </div>
+                <p class="invalid-feedback mt-2 mb-0" id="busqueda-equipo-error" data-error-campo="busqueda-equipo"
+                  th:classappend="${errorBusqueda != null} ? 'd-block'" th:hidden="${errorBusqueda == null}" th:text="${errorBusqueda}"></p>
+                <p class="form-text mt-2 mb-0" role="status" data-mensaje-busqueda th:text="${coincidencias != null and coincidencias.isEmpty() ? 'No se encontraron equipos.' : ''}"></p>
+                <ul class="selector-equipo__resultados list-unstyled mb-0" id="coincidencias-equipo" aria-label="Equipos encontrados"
+                  data-resultados-equipo th:hidden="${coincidencias == null or coincidencias.isEmpty()}">
+                  <li th:each="equipo : ${coincidencias}">
+                    <a class="selector-equipo__fila selector-equipo__datos" th:href="@{/equipos/buscar(codigoQr=${equipo.codigoQr})}">
+                      <strong th:text="${equipo.codigoQr}">PC-001</strong>
+                      <span th:text="${equipo.modelo ?: 'Modelo sin registrar'}">Modelo</span>
+                      <span th:text="${equipo.ubicacion ?: 'Ubicación sin registrar'}">Ubicación</span>
+                    </a>
+                  </li>
+                </ul>
+              </form>
             </section>
           </div>
 
           <div class="col-lg-5">
-            <section class="equipo-vista__seccion" aria-labelledby="titulo-identificar-manual">
-              <h2 class="h5 mb-3" id="titulo-identificar-manual">Buscar por código</h2>
-              <p class="text-body-secondary">Puedes escribir el código QR si no tienes cámara disponible.</p>
-              <form method="get" th:action="@{/equipos/buscar}" data-lector-form>
-                <label for="codigo-qr-equipo" class="form-label">Código QR</label>
-                <div class="input-group">
-                  <input id="codigo-qr-equipo" class="form-control" name="codigoQr" type="text" maxlength="100" autocomplete="off" required data-lector-entrada>
-                  <button class="btn btn-primary" type="submit">Ver equipo</button>
-                </div>
-              </form>
-              <p class="small text-body-secondary mt-3 mb-0">La cámara solo se activa cuando presionas “Iniciar cámara”.</p>
+            <section class="equipo-vista__seccion" aria-labelledby="titulo-escanear-equipo">
+              <h2 class="h4 mb-2" id="titulo-escanear-equipo">Escanear código QR</h2>
+              <p class="text-body-secondary mb-3">Activa la cámara y apunta a la etiqueta del equipo.</p>
+              <video class="lector-camara mb-3" data-lector-video autoplay muted playsinline aria-label="Vista de la cámara para escanear el código QR" hidden></video>
+              <button class="btn btn-outline-secondary equipo-accion" type="button" data-lector-iniciar hidden>
+                <span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>
+                Iniciar cámara
+              </button>
+              <button class="btn btn-outline-secondary equipo-accion" type="button" data-lector-detener hidden>
+                <span class="material-symbols-outlined" aria-hidden="true">stop_circle</span>
+                Detener cámara
+              </button>
+              <p class="form-text mb-0" data-lector-mensaje role="status"></p>
+              <noscript><p class="form-text mb-0">Para usar la cámara, activa JavaScript o busca el equipo en el formulario.</p></noscript>
             </section>
           </div>
         </div>

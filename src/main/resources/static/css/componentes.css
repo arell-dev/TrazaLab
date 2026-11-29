@@ -267,6 +267,36 @@ body {
   --bs-btn-focus-shadow-rgb: 181, 13, 48;
 }
 
+.btn-secondary,
+.btn-outline-secondary {
+  --bs-btn-color: var(--bs-primary-text-emphasis);
+  --bs-btn-bg: var(--trazalab-surface);
+  --bs-btn-border-color: var(--bs-primary-text-emphasis);
+  --bs-btn-hover-color: var(--bs-primary-text-emphasis);
+  --bs-btn-hover-bg: var(--bs-primary-bg-subtle);
+  --bs-btn-hover-border-color: var(--bs-primary-text-emphasis);
+  --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--trazalab-action);
+  --bs-btn-active-border-color: var(--trazalab-action);
+  --bs-btn-disabled-color: var(--bs-secondary-color);
+  --bs-btn-disabled-bg: var(--trazalab-surface);
+  --bs-btn-disabled-border-color: var(--trazalab-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  text-align: center;
+  transition: color 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.btn-secondary:focus-visible,
+.btn-outline-secondary:focus-visible {
+  outline: 2px solid var(--bs-primary-text-emphasis);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
 .form-control:focus,
 .form-select:focus {
   border-color: var(--trazalab-action);
@@ -287,6 +317,10 @@ body {
 
 .app-toast-container {
   z-index: 1080;
+}
+
+[data-error-campo][hidden] {
+  display: none !important;
 }
 
 .app-toast {
@@ -562,8 +596,10 @@ body {
   }
 
   .app-sidebar {
-    --bs-offcanvas-width: min(19rem, 68vw);
+    --bs-offcanvas-width: min(19rem, calc(100vw - 3rem));
     position: fixed;
+    height: 100svh;
+    padding: 0;
     color: var(--trazalab-ink);
     background: var(--trazalab-surface);
     border: 0;
@@ -571,17 +607,30 @@ body {
 
   .app-sidebar__mobile-header {
     display: flex;
+    flex: 0 0 auto;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .app-sidebar__mobile-mark {
+    flex: 0 0 2.5rem;
   }
 
   .app-navigation {
     display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
     gap: 0.5rem;
     padding: 1rem 0.75rem;
     margin: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
   }
 
   .app-navigation .nav-link {
     min-height: 3.5rem;
+    flex: 0 0 auto;
     gap: 1rem;
     padding: 0.75rem 1rem;
     color: var(--trazalab-ink-muted);

@@ -18,7 +18,7 @@
         </nav>
 
         <section class="equipo-vista__hero mb-4">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
             <div>
               <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                 <h1 class="display-6 fw-bold mb-0" th:text="${computadora.codigoQr}">PC-001</h1>
@@ -30,7 +30,20 @@
               </div>
               <p class="text-body-secondary mb-0" th:text="|${etiquetaUbicacion} · ${computadora.ubicacion.sede.nombre}|">LAB-01 · Torre A, Piso 3 · UTP Sede Piura</p>
             </div>
-            <a class="btn btn-primary" th:href="@{/mantenimientos(codigoQr=${computadora.codigoQr})}"><span class="material-symbols-outlined align-middle me-1" aria-hidden="true">build</span>Registrar mantenimiento</a>
+            <div class="equipo-ficha__acciones">
+              <a class="btn btn-primary equipo-accion" th:if="${puedeRegistrarMantenimiento}" th:href="@{/mantenimientos/nuevo(codigoQr=${computadora.codigoQr})}">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg#herramienta}"></use></svg>
+                Registrar mantenimiento
+              </a>
+              <a class="btn btn-outline-secondary equipo-accion" th:href="@{/incidencias/nueva(codigoQr=${computadora.codigoQr})}">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg#incidencia}"></use></svg>
+                Registrar incidencia
+              </a>
+              <a class="btn btn-light equipo-accion" th:href="@{/equipos/escaneo}">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg#busqueda}"></use></svg>
+                Buscar otro equipo
+              </a>
+            </div>
           </div>
         </section>
 
@@ -89,29 +102,83 @@
               <h3 class="h5 mb-1">Historial técnico</h3>
               <p class="small text-body-secondary mb-0" th:text="|${historialTecnico.totalElements} eventos registrados|">0 eventos registrados</p>
             </div>
+            <span class="historial-equipo__orden" th:if="${!historialTecnico.empty}">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#historial"></use></svg>
+              Más reciente a más antiguo
+            </span>
           </div>
           <div class="alert alert-light border mb-0" role="status" th:if="${historialTecnico.empty}">Este equipo aún no tiene incidencias, diagnósticos ni mantenimientos registrados.</div>
-          <ol class="list-group list-group-flush" th:if="${!historialTecnico.empty}">
-            <li class="list-group-item px-0 py-3" th:each="evento : ${historialTecnico.content}">
-              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-                <div>
-                  <span class="badge text-bg-light border me-1" th:text="${evento.tipo}">INCIDENCIA</span>
-                  <strong th:text="${evento.titulo}">Incidencia reportada</strong>
+          <ol class="historial-equipo__lista" aria-label="Eventos ordenados del más reciente al más antiguo" role="list" th:if="${!historialTecnico.empty}">
+            <li class="historial-equipo__evento" th:each="evento : ${historialTecnico.content}" th:classappend="|historial-equipo__evento--${#strings.toLowerCase(evento.tipo)}|">
+              <article>
+                <div class="historial-equipo__encabezado">
+                  <div class="historial-equipo__identificacion">
+                    <span class="historial-equipo__tipo" th:if="${evento.tipo == 'INCIDENCIA'}">
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#incidencia"></use></svg>
+                      Incidencia
+                    </span>
+                    <span class="historial-equipo__tipo" th:if="${evento.tipo == 'FALLA'}">
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#historial"></use></svg>
+                      Falla
+                    </span>
+                    <span class="historial-equipo__tipo" th:if="${evento.tipo == 'MANTENIMIENTO'}">
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#herramienta"></use></svg>
+                      Mantenimiento
+                    </span>
+                    <a class="historial-equipo__enlace" th:if="${evento.tipo == 'INCIDENCIA'}" th:href="@{/incidencias/{id}(id=${evento.id})}">
+                      <span th:text="${evento.titulo}">Incidencia reportada</span>
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#siguiente"></use></svg>
+                    </a>
+                    <a class="historial-equipo__enlace" th:if="${evento.tipo == 'FALLA' and evento.incidenciaId != null}"
+                      th:href="@{/incidencias/{id}(id=${evento.incidenciaId})}"
+                      th:attr="aria-label=|Ver incidencia #${evento.incidenciaId}, relacionada con ${evento.titulo}|">
+                      <span th:text="${evento.titulo}">Falla registrada</span>
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#siguiente"></use></svg>
+                    </a>
+                    <a class="historial-equipo__enlace" th:if="${evento.tipo == 'MANTENIMIENTO' and puedeRegistrarMantenimiento}"
+                      th:href="@{/mantenimientos/{id}(id=${evento.id})}">
+                      <span th:text="${evento.titulo}">Mantenimiento</span>
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#siguiente"></use></svg>
+                    </a>
+                    <strong class="historial-equipo__titulo" th:if="${(evento.tipo == 'FALLA' and evento.incidenciaId == null) or (evento.tipo == 'MANTENIMIENTO' and !puedeRegistrarMantenimiento)}" th:text="${evento.titulo}">Evento técnico</strong>
+                  </div>
+                  <time class="historial-equipo__fecha" th:datetime="${evento.fecha}" th:text="${#temporals.format(evento.fecha, 'dd/MM/yyyy · HH:mm')}">16/11/2026 · 10:30</time>
                 </div>
-                <time class="small text-body-secondary" th:datetime="${evento.fecha}" th:text="${#temporals.format(evento.fecha, 'dd/MM/yyyy HH:mm')}">16/11/2026 10:30</time>
-              </div>
-              <p class="mb-1" th:text="${evento.descripcion}">Descripción del evento técnico.</p>
-              <span class="small text-body-secondary" th:text="${evento.estado}">Registrada</span>
+                <p class="historial-equipo__descripcion" th:text="${evento.descripcion}">Descripción del evento técnico.</p>
+                <div class="historial-equipo__metadatos">
+                  <th:block th:if="${evento.tipo == 'INCIDENCIA'}">
+                    <th:block th:replace="~{fragments/etiqueta-registro :: estado(${evento.archivada ? 'archivada' : evento.estado})}"></th:block>
+                    <span class="registro-item__causa" th:if="${evento.causa != null}" th:text="${evento.causa.etiqueta}">Causa</span>
+                  </th:block>
+                  <th:block th:if="${evento.tipoMantenimiento != null}">
+                    <th:block th:replace="~{fragments/etiqueta-registro :: estado(${evento.tipoMantenimiento})}"></th:block>
+                    <span class="historial-equipo__estado" th:text="${evento.estado}">Registrado</span>
+                  </th:block>
+                  <span class="historial-equipo__estado" th:if="${evento.tipo == 'FALLA'}" th:text="${evento.estado}">Por verificar</span>
+                </div>
+              </article>
             </li>
           </ol>
-          <nav class="d-flex justify-content-between align-items-center gap-3 mt-3" aria-label="Páginas del historial" th:if="${historialTecnico.totalPages > 1}">
-            <a class="btn btn-outline-secondary btn-sm" th:classappend="${historialTecnico.first} ? ' disabled'"
-               th:href="@{/equipos/{codigoQr}(codigoQr=${computadora.codigoQr}, paginaHistorial=${historialTecnico.number - 1})}"
-               th:attr="aria-disabled=${historialTecnico.first}">Más recientes</a>
+          <nav class="historial-equipo__paginacion" aria-label="Páginas del historial, del más reciente al más antiguo" th:if="${historialTecnico.totalPages > 1}">
+            <span class="btn btn-outline-secondary btn-sm disabled" aria-disabled="true" th:if="${historialTecnico.first}">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#anterior"></use></svg>
+              Más recientes
+            </span>
+            <a class="btn btn-outline-secondary btn-sm" th:unless="${historialTecnico.first}"
+               th:href="@{/equipos/{codigoQr}(codigoQr=${computadora.codigoQr}, paginaHistorial=${historialTecnico.number - 1})}">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#anterior"></use></svg>
+              Más recientes
+            </a>
             <span class="small text-body-secondary" th:text="|Página ${historialTecnico.number + 1} de ${historialTecnico.totalPages}|">Página 1 de 2</span>
-            <a class="btn btn-outline-secondary btn-sm" th:classappend="${historialTecnico.last} ? ' disabled'"
-               th:href="@{/equipos/{codigoQr}(codigoQr=${computadora.codigoQr}, paginaHistorial=${historialTecnico.number + 1})}"
-               th:attr="aria-disabled=${historialTecnico.last}">Anteriores</a>
+            <span class="btn btn-outline-secondary btn-sm disabled" aria-disabled="true" th:if="${historialTecnico.last}">
+              Eventos anteriores
+              <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#siguiente"></use></svg>
+            </span>
+            <a class="btn btn-outline-secondary btn-sm" th:unless="${historialTecnico.last}"
+               th:href="@{/equipos/{codigoQr}(codigoQr=${computadora.codigoQr}, paginaHistorial=${historialTecnico.number + 1})}">
+              Eventos anteriores
+              <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#siguiente"></use></svg>
+            </a>
           </nav>
         </section>
       </main>

@@ -39,7 +39,7 @@ public class ExcelExporter {
 
             crearCelda(hoja.createRow(0), 0, "TrazaLab | Informe de fallas recurrentes", estiloTitulo);
             crearCelda(hoja.createRow(1), 0, "Periodo: " + desde + " a " + hasta, estiloMetadato);
-            crearCelda(hoja.createRow(2), 0, "Criterio: dos o más incidencias del mismo tipo por equipo", estiloMetadato);
+            crearCelda(hoja.createRow(2), 0, "Criterio: dos o más fallas confirmadas del mismo tipo por equipo", estiloMetadato);
             hoja.addMergedRegion(new CellRangeAddress(0, 0, 0, ENCABEZADOS.length - 1));
             hoja.addMergedRegion(new CellRangeAddress(1, 1, 0, ENCABEZADOS.length - 1));
             hoja.addMergedRegion(new CellRangeAddress(2, 2, 0, ENCABEZADOS.length - 1));

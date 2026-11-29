@@ -16,8 +16,10 @@ public class SesionAdvice {
                 ? java.util.List.of()
                 : autenticacion.getAuthorities();
         model.addAttribute("correoSesion", autenticacion == null || autenticacion instanceof AnonymousAuthenticationToken ? "" : autenticacion.getName());
-        model.addAttribute("puedeGestionarUsuarios", tieneAutoridad(autoridades, "ROLE_Administrador"));
-        model.addAttribute("puedeRegistrarMantenimiento", tieneAlgunaAutoridad(autoridades, "ROLE_Administrador", "ROLE_Técnico de Soporte", "ROLE_Técnico de Laboratorio"));
+        boolean puedeGestionarMantenimientos = tieneAlgunaAutoridad(
+                autoridades, "ROLE_Administrador", "ROLE_Técnico de Soporte", "ROLE_Técnico de Laboratorio");
+        model.addAttribute("puedeConsultarMantenimientos", puedeGestionarMantenimientos);
+        model.addAttribute("puedeRegistrarMantenimiento", puedeGestionarMantenimientos);
         model.addAttribute("puedeConsultarReportes", tieneAlgunaAutoridad(autoridades, "ROLE_Administrador", "ROLE_Técnico de Soporte", "ROLE_Técnico de Laboratorio", "ROLE_Responsable"));
         model.addAttribute("puedeGestionarEquipos", tieneAlgunaAutoridad(autoridades, "ROLE_Administrador", "ROLE_Técnico de Soporte", "ROLE_Técnico de Laboratorio", "ROLE_Responsable"));
     }

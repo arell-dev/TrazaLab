@@ -1,6 +1,7 @@
 package com.utp.trazalab.trazabilidad.repository;
 
 import com.utp.trazalab.trazabilidad.dto.EventoHistorialDto;
+import com.utp.trazalab.trazabilidad.model.CausaIncidencia;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -46,14 +47,18 @@ public class HistorialRepository {
 
         List<EventoHistorialDto> contenido = jdbcTemplate.query("""
                 SELECT historial.id, historial.tipo, historial.titulo, historial.descripcion,
-                       historial.estado, historial.fecha
+                       historial.estado, historial.fecha, historial.causa, historial.archivada, historial.tipo_mantenimiento, historial.incidencia_id
                 FROM (
                     SELECT i.incidencia_id::BIGINT AS id,
                            'INCIDENCIA'::VARCHAR AS tipo,
                            'Incidencia reportada'::VARCHAR AS titulo,
                            i.descripcion::VARCHAR AS descripcion,
                            i.estado::VARCHAR AS estado,
-                           i.fecha_registro AS fecha
+                           i.fecha_registro AS fecha,
+                           i.causa,
+                           i.fecha_archivo IS NOT NULL AS archivada,
+                           NULL::VARCHAR AS tipo_mantenimiento,
+                           i.incidencia_id::BIGINT AS incidencia_id
                     FROM incidencia i
                     WHERE i.computadora_id = ?
                     UNION ALL
@@ -61,8 +66,16 @@ public class HistorialRepository {
                            'FALLA'::VARCHAR AS tipo,
                            tf.nombre::VARCHAR AS titulo,
                            f.descripcion_tecnica::VARCHAR AS descripcion,
-                           'Diagnosticada'::VARCHAR AS estado,
-                           f.fecha_registro AS fecha
+                           CASE f.estado_verificacion
+                               WHEN 'CONFIRMADA' THEN 'Diagnosticada'
+                               WHEN 'DESCARTADA' THEN 'Descartada'
+                               ELSE 'Por verificar'
+                           END::VARCHAR AS estado,
+                           f.fecha_registro AS fecha,
+                           NULL::VARCHAR AS causa,
+                           FALSE AS archivada,
+                           NULL::VARCHAR AS tipo_mantenimiento,
+                           f.incidencia_id::BIGINT AS incidencia_id
                     FROM falla f
                     JOIN incidencia i ON i.incidencia_id = f.incidencia_id
                     JOIN tipo_falla tf ON tf.tipo_falla_id = f.tipo_falla_id
@@ -73,7 +86,11 @@ public class HistorialRepository {
                            ('Mantenimiento ' || m.tipo)::VARCHAR AS titulo,
                            m.descripcion::VARCHAR AS descripcion,
                            'Registrado'::VARCHAR AS estado,
-                           m.fecha AS fecha
+                           m.fecha AS fecha,
+                           NULL::VARCHAR AS causa,
+                           FALSE AS archivada,
+                           m.tipo AS tipo_mantenimiento,
+                           NULL::BIGINT AS incidencia_id
                     FROM mantenimiento m
                     WHERE m.computadora_id = ?
                     UNION ALL
@@ -82,7 +99,11 @@ public class HistorialRepository {
                            ('Componente ' || mc.accion)::VARCHAR AS titulo,
                            concat_ws(' · ', c.nombre, c.tipo, c.numero_serie)::VARCHAR AS descripcion,
                            mc.accion::VARCHAR AS estado,
-                           m.fecha AS fecha
+                           m.fecha AS fecha,
+                           NULL::VARCHAR AS causa,
+                           FALSE AS archivada,
+                           NULL::VARCHAR AS tipo_mantenimiento,
+                           NULL::BIGINT AS incidencia_id
                     FROM mantenimiento_componente mc
                     JOIN mantenimiento m ON m.mantenimiento_id = mc.mantenimiento_id
                     JOIN componente c ON c.componente_id = mc.componente_id
@@ -96,12 +117,19 @@ public class HistorialRepository {
     }
 
     private EventoHistorialDto mapearEvento(ResultSet resultado, int numeroFila) throws SQLException {
+        String causa = resultado.getString("causa");
+        long incidenciaId = resultado.getLong("incidencia_id");
+        Long referenciaIncidenciaId = resultado.wasNull() ? null : incidenciaId;
         return new EventoHistorialDto(
                 resultado.getLong("id"),
                 resultado.getString("tipo"),
                 resultado.getString("titulo"),
                 resultado.getString("descripcion"),
                 resultado.getString("estado"),
-                resultado.getObject("fecha", LocalDateTime.class));
+                resultado.getObject("fecha", LocalDateTime.class),
+                causa == null ? null : CausaIncidencia.valueOf(causa),
+                resultado.getBoolean("archivada"),
+                resultado.getString("tipo_mantenimiento"),
+                referenciaIncidenciaId);
     }
 }

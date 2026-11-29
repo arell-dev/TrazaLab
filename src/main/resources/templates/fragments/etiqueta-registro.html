@@ -1,0 +1,7 @@
+<th:block xmlns:th="http://www.thymeleaf.org">
+  <span th:fragment="estado(valor)" class="registro-item__estado" th:with="clave=${#strings.toLowerCase(valor)}"
+    th:attr="data-registro-color=${clave}" th:text="${#strings.capitalize(clave)}">Registrada</span>
+  <span th:fragment="icono(valor, icono)" class="registro-item__icono" aria-hidden="true" th:attr="data-registro-color=${#strings.toLowerCase(valor)}">
+    <svg viewBox="0 0 24 24" focusable="false"><use th:href="@{/images/iconos-tecnicos.svg} + '#' + ${icono}"></use></svg>
+  </span>
+</th:block>

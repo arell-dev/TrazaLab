@@ -38,7 +38,7 @@
                 <span class="material-symbols-outlined" aria-hidden="true">report_problem</span>
                 Incidencias
             </a>
-            <a class="nav-link" th:if="${puedeRegistrarMantenimiento}" th:classappend="${activo == 'mantenimientos'} ? 'active'"
+            <a class="nav-link" th:if="${puedeConsultarMantenimientos}" th:classappend="${activo == 'mantenimientos'} ? 'active'"
                 th:href="@{/mantenimientos}" th:aria-current="${activo == 'mantenimientos'} ? 'page' : null">
                 <span class="material-symbols-outlined" aria-hidden="true">build_circle</span>
                 Mantenimientos
@@ -47,10 +47,6 @@
                 th:href="@{/reportes}" th:aria-current="${activo == 'reportes'} ? 'page' : null">
                 <span class="material-symbols-outlined" aria-hidden="true">monitoring</span>
                 Reportes
-            </a>
-            <a class="nav-link" th:if="${puedeGestionarUsuarios}" th:href="@{/usuarios}">
-                <span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
-                Usuarios
             </a>
         </nav>
     </aside>

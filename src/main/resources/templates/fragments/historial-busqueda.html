@@ -1,0 +1,66 @@
+<search xmlns:th="http://www.thymeleaf.org" th:fragment="busqueda(ruta, campo, etiqueta, equipo, filtro)" class="card app-card historial-busqueda mb-4" th:attr="aria-label=|Buscar y filtrar ${etiqueta}|">
+  <div class="card-body equipment-search p-3">
+    <form class="equipment-search__form" method="get" th:action="${ruta}" th:attr="data-historial-busqueda=|${ruta}/resultados|">
+      <label class="visually-hidden" for="filtro-equipo">Buscar por QR, serie, marca o modelo</label>
+      <div class="input-group equipment-search__field">
+        <span class="input-group-text">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use th:href="@{/images/iconos-tecnicos.svg} + '#busqueda'"></use></svg>
+        </span>
+        <input class="form-control" id="filtro-equipo" name="equipo" type="search" autocomplete="off" th:value="${equipo}" placeholder="Buscar por QR, serie, marca o modelo">
+      </div>
+      <div class="filtro-equipos">
+        <button class="btn btn-light equipment-filter-button" type="button" data-abrir-filtros aria-expanded="false" aria-controls="filtros-historial">
+          <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+          <span>Filtrar</span>
+          <span class="equipment-filter-button__count" data-conteo-filtros
+            th:text="${(filtro.isEmpty() ? 0 : 1) + (campo == 'estado' and !causaFiltro.isEmpty() ? 1 : 0) + (campo == 'estado' and archivoFiltro != 'activas' ? 1 : 0)}">0</span>
+        </button>
+        <div class="filtro-equipos__panel" id="filtros-historial" data-panel-filtros data-historial-filtros>
+          <fieldset th:attr="data-historial-criterio=${campo}" data-valor-predeterminado="">
+            <legend th:text="${campo == 'estado' ? 'Estado' : 'Tipo'}">Estado</legend>
+            <label><input th:name="${campo}" type="radio" value="" th:checked="${filtro.isEmpty()}"> Todos</label>
+            <th:block th:if="${campo == 'estado'}">
+              <label><input name="estado" type="radio" value="REGISTRADA" th:checked="${filtro == 'REGISTRADA'}"> Registrada</label>
+              <label><input name="estado" type="radio" value="ATENDIDA" th:checked="${filtro == 'ATENDIDA'}"> Atendida</label>
+              <label><input name="estado" type="radio" value="CERRADA" th:checked="${filtro == 'CERRADA'}"> Cerrada</label>
+            </th:block>
+            <th:block th:if="${campo == 'tipo'}">
+              <label><input name="tipo" type="radio" value="preventivo" th:checked="${filtro == 'preventivo'}"> Preventivo</label>
+              <label><input name="tipo" type="radio" value="correctivo" th:checked="${filtro == 'correctivo'}"> Correctivo</label>
+            </th:block>
+          </fieldset>
+          <th:block th:if="${campo == 'estado'}">
+            <div class="historial-busqueda__criterio" data-historial-criterio="causa" data-valor-predeterminado="">
+              <label class="form-label" for="filtro-causa">Causa</label>
+              <select class="form-select form-select-sm" id="filtro-causa" name="causa">
+                <option value="" th:selected="${causaFiltro.isEmpty()}">Todas las causas</option>
+                <option th:each="causa : ${causasIncidencia}" th:value="${causa.name()}" th:text="${causa.etiqueta}" th:selected="${causaFiltro == causa.name()}"></option>
+              </select>
+            </div>
+            <div class="historial-busqueda__criterio" data-historial-criterio="archivo" data-valor-predeterminado="activas">
+              <label class="form-label" for="filtro-archivo">Archivo</label>
+              <select class="form-select form-select-sm" id="filtro-archivo" name="archivo">
+                <option value="activas" th:selected="${archivoFiltro == 'activas'}">Sin archivar</option>
+                <option value="archivadas" th:selected="${archivoFiltro == 'archivadas'}">Archivadas</option>
+                <option value="todas" th:selected="${archivoFiltro == 'todas'}">Todas</option>
+              </select>
+            </div>
+          </th:block>
+        </div>
+      </div>
+      <noscript>
+        <style>
+          .historial-busqueda [aria-expanded="false"] + [data-panel-filtros] {
+            position: static;
+            display: block;
+          }
+
+          .historial-busqueda .equipment-filter-button {
+            display: none;
+          }
+        </style>
+        <button class="btn btn-primary" type="submit">Buscar</button>
+      </noscript>
+    </form>
+  </div>
+</search>

@@ -13,16 +13,20 @@ TrazaLab registra la trazabilidad técnica de computadoras de laboratorio. La ap
 
 | Capacidad | Descripción |
 |---|---|
-| Registro de incidencias | El formulario verifica el QR antes de avanzar y muestra los datos básicos del equipo y sus cinco incidencias más recientes; el servidor atribuye el registro a la cuenta autenticada. |
-| Clasificación | Se puede clasificar una incidencia por categoría y tipo de falla para alimentar los reportes de recurrencia. |
-| Consulta de incidencias | Presenta los registros más recientes primero, en páginas de 25 filas. |
-| Exportación | Descarga reportes de recurrencias en CSV, Excel o PDF. El listado de incidencias no ofrece exportación. |
-| Mantenimientos | Registra intervenciones preventivas o correctivas y acciones de instalación, intervención, reemplazo o retiro de componentes. |
-| Reportes | Filtra recurrencias por periodo, equipo y tipo; considera recurrentes dos o más fallas del mismo tipo en el equipo. Exporta CSV, Excel y PDF. |
-| Acceso y usuarios | Autentica cuentas activas desde PostgreSQL con contraseñas BCrypt y restringe las rutas según el rol almacenado. |
+| Registro de incidencias | Asistente de tres pasos, revisión previa y atribución a la cuenta autenticada. |
+| Diagnóstico | Sugiere comprobaciones a partir del síntoma. El personal técnico documenta la causa, la evidencia y, cuando corresponde, el tipo de falla confirmada. |
+| Consulta de incidencias | Filtros por equipo, estado, causa y archivo, detalle y páginas de 25 registros. |
+| Exportación | Descarga el informe técnico en PDF y el detalle de recurrencias en CSV o Excel. |
+| Mantenimientos | Historial paginado y filtrable, detalle y asistente para intervenciones preventivas o correctivas y acciones de componentes. |
+| Reportes | Consulta actividad, causas, fallas y seguimiento correctivo y preventivo. Actualiza el informe al cambiar el periodo, el QR o el tipo de falla. Una recurrencia requiere dos o más fallas confirmadas del mismo tipo en el equipo. |
+| Acceso | Autentica cuentas activas desde PostgreSQL con hashes BCrypt y autoriza las rutas por rol. Las cuentas se administran en PostgreSQL. |
 | Logging de aplicación | Escribe eventos de operación mediante SLF4J y Logback. |
 
-El mantenimiento no cambia el estado operativo de la computadora ni cierra una incidencia. Los mantenimientos correctivos requieren asociar una falla del mismo equipo.
+El mantenimiento vinculado cierra la incidencia y conserva el estado operativo del equipo. El correctivo requiere una falla confirmada de ese equipo. El personal técnico puede archivar las incidencias cerradas con un motivo. Los registros archivados siguen disponibles en el historial y en la ficha técnica.
+
+## Cuentas de acceso
+
+El login, los roles y la autoría siguen usando la tabla `usuario`. Para crear cuentas, cambiar roles, activar o desactivar accesos y actualizar contraseñas, sigue [Administración de cuentas en PostgreSQL](database/README.md#administrar-cuentas-de-acceso). La interfaz no administra cuentas.
 
 ## Arquitectura
 
@@ -89,9 +93,9 @@ Flyway aplica las migraciones bajo `src/main/resources/db/migration`. Hibernate 
 
 ## Exportación
 
-Las descargas están disponibles únicamente en Reportes y respetan los filtros de periodo, equipo y tipo. Se ofrecen CSV, Excel (XLSX) y PDF para las fallas recurrentes. El listado de incidencias no tiene rutas ni botones de exportación.
+Reportes admite periodos de hasta 30 días. Las fechas y el QR se aplican a todo el informe. El tipo de falla acota las fallas confirmadas y las recurrencias. El resumen identifica equipos por volumen de incidencias abiertas y muestra cuántas fallas confirmadas tienen un correctivo vinculado. El PDF incluye gráficos, recomendaciones y tablas con el detalle autorizado. CSV y Excel (XLSX) descargan el detalle de recurrencias.
 
-Los listados de usuarios y reportes presentan 20 registros por página. Los indicadores y las exportaciones de reportes consideran todos los resultados que cumplen los filtros.
+Los listados de reportes presentan 20 registros por página. Las cuentas no tienen un listado web.
 
 ## Verificaciones y logs
 

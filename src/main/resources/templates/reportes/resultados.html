@@ -1,0 +1,243 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="resultados" class="reportes-resultados" data-reportes-resultados
+  th:attr="data-valido=${errorReporte == null},data-pagina=${paginaRecurrencias == null ? 0 : paginaRecurrencias.number},data-desde=${desde},data-hasta=${hasta},data-codigo-qr=${codigoQr},data-tipo-falla-id=${tipoFallaId}">
+  <p class="reportes-aviso reportes-aviso--error" role="alert" th:if="${errorReporte != null}">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#incidencia'"></use></svg>
+    <span th:text="${errorReporte}"></span>
+  </p>
+
+  <th:block th:if="${errorReporte == null}">
+    <section class="reportes-aviso reportes-aviso--hallazgos" th:unless="${#lists.isEmpty(informe.recomendaciones())}" aria-labelledby="titulo-hallazgos">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#incidencia'"></use></svg>
+      <div>
+        <h2 id="titulo-hallazgos">Hallazgos y recomendaciones</h2>
+        <ul>
+          <li th:each="recomendacion : ${informe.recomendaciones()}" th:text="${recomendacion}"></li>
+        </ul>
+      </div>
+    </section>
+
+    <dl class="reportes-indicadores" aria-label="Totales del periodo">
+      <div class="app-card">
+        <dt>Incidencias</dt>
+        <dd><strong th:text="${informe.totalIncidencias()}"></strong>
+          <span th:text="${informe.incidenciasPendientes() == 1 ? '1 pendiente' : informe.incidenciasPendientes() + ' pendientes'}"></span>
+        </dd>
+      </div>
+      <div class="app-card">
+        <dt>Fallas confirmadas</dt>
+        <dd><strong th:text="${informe.totalFallasConfirmadas()}"></strong>
+          <span th:text="|${informe.fallasConCorrectivo()} con correctivo vinculado|"></span>
+        </dd>
+      </div>
+      <div class="app-card">
+        <dt>Mantenimientos ejecutados</dt>
+        <dd><strong th:text="${informe.totalMantenimientos()}"></strong></dd>
+      </div>
+    </dl>
+
+    <div class="reportes-columnas">
+      <section class="app-card reportes-panel" aria-labelledby="titulo-actividad">
+        <div class="reportes-panel__cabecera">
+          <h2 id="titulo-actividad">Actividad del periodo</h2>
+          <svg class="reportes-icono" aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#grafico'"></use></svg>
+        </div>
+        <div class="reportes-graficos reportes-graficos--circulares">
+          <th:block th:replace="~{reportes/resultados :: graficoCircular('Incidencias por estado', ${informe.incidenciasPorEstado()}, 'Sin incidencias en el periodo.')}"></th:block>
+          <th:block th:replace="~{reportes/resultados :: graficoCircular('Mantenimientos por tipo', ${informe.mantenimientosPorTipo()}, 'Sin mantenimientos en el periodo.')}"></th:block>
+        </div>
+      </section>
+
+      <section class="app-card reportes-panel" aria-labelledby="titulo-diagnosticos">
+        <div class="reportes-panel__cabecera">
+          <h2 id="titulo-diagnosticos">Causas y fallas confirmadas</h2>
+          <svg class="reportes-icono" aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#herramienta'"></use></svg>
+        </div>
+        <div class="reportes-graficos">
+          <th:block th:replace="~{reportes/resultados :: grafico('Causas diagnosticadas', ${informe.causas()}, 'Sin causas diagnosticadas en el periodo.')}"></th:block>
+          <th:block th:replace="~{reportes/resultados :: grafico('Fallas por categoría', ${informe.fallasPorCategoria()}, 'Sin fallas confirmadas para estos filtros.')}"></th:block>
+        </div>
+      </section>
+    </div>
+
+    <section class="app-card reportes-panel" th:unless="${#lists.isEmpty(informe.equiposPrioritarios())}" aria-labelledby="titulo-prioridades">
+      <div class="reportes-panel__cabecera">
+        <div>
+          <h2 id="titulo-prioridades">Equipos prioritarios</h2>
+          <p>Selecciona un equipo para consultar su actividad en el mismo periodo.</p>
+        </div>
+      </div>
+      <ul class="reportes-lista">
+        <li class="reportes-fila__cabecera" th:each="equipo : ${informe.equiposPrioritarios()}">
+          <div>
+            <a class="historial-equipo__enlace" th:attr="data-reportes-equipo=${equipo.codigoQr()},aria-label=|Filtrar por ${equipo.codigoQr()}|"
+              th:href="@{/reportes(desde=${desde}, hasta=${hasta}, codigoQr=${equipo.codigoQr()}, tipoFallaId=${tipoFallaId})}" th:text="${equipo.codigoQr()}"></a>
+            <span class="reportes-detalle" th:text="${equipo.aula()}"></span>
+          </div>
+          <div>
+            <strong th:text="${equipo.pendientes() == 1 ? '1 pendiente' : equipo.pendientes() + ' pendientes'}"></strong>
+            <span class="reportes-detalle" th:text="${equipo.incidencias() == 1 ? '1 incidencia' : equipo.incidencias() + ' incidencias'}"></span>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <section class="app-card reportes-panel" aria-labelledby="titulo-recurrencias">
+      <div class="reportes-panel__cabecera">
+        <div>
+          <h2 id="titulo-recurrencias" tabindex="-1" data-reportes-recurrencias>Fallas recurrentes</h2>
+          <p>Dos o más fallas confirmadas del mismo tipo por equipo.</p>
+        </div>
+        <span class="reportes-contador" th:text="|${cantidadPatrones} ${cantidadPatrones == 1 ? 'resultado' : 'resultados'}|"></span>
+      </div>
+
+      <p class="reportes-vacio" th:if="${#lists.isEmpty(recurrencias)}">Sin fallas recurrentes para estos filtros.</p>
+      <div class="reportes-registros" th:unless="${#lists.isEmpty(recurrencias)}">
+        <p class="reportes-detalle" th:text="|${equiposAfectados} ${equiposAfectados == 1 ? 'equipo afectado' : 'equipos afectados'} · ${cantidadEventos} casos en total|"></p>
+        <ul class="reportes-lista">
+          <li class="reportes-recurrencia" th:each="falla : ${recurrencias}">
+            <div>
+              <a class="historial-equipo__enlace" th:href="@{/equipos/{codigoQr}(codigoQr=${falla.codigoQr()})}" th:text="${falla.codigoQr()}"></a>
+              <span class="reportes-detalle" th:text="${falla.numeroSerie()}"></span>
+            </div>
+            <div>
+              <strong th:text="${falla.tipoFalla()}"></strong>
+              <span class="reportes-detalle" th:text="${falla.categoria()}"></span>
+            </div>
+            <div>
+              <strong th:text="|${falla.frecuencia()} casos|"></strong>
+              <time class="reportes-detalle" th:datetime="${falla.ultimaIdentificacion()}" th:text="|Última: ${#temporals.format(falla.ultimaIdentificacion(), 'dd/MM/yyyy HH:mm')}|"></time>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <nav th:if="${paginaRecurrencias.totalPages > 1}" aria-label="Páginas de fallas recurrentes" class="reportes-paginacion">
+        <a class="reportes-enlace" th:unless="${paginaRecurrencias.first}" data-reportes-pagina
+          th:href="@{/reportes(desde=${desde}, hasta=${hasta}, codigoQr=${codigoQr}, tipoFallaId=${tipoFallaId}, pagina=${paginaRecurrencias.number - 1})}">Anterior</a>
+        <span aria-current="page" th:text="|Página ${paginaRecurrencias.number + 1} de ${paginaRecurrencias.totalPages}|"></span>
+        <a class="reportes-enlace" th:unless="${paginaRecurrencias.last}" data-reportes-pagina
+          th:href="@{/reportes(desde=${desde}, hasta=${hasta}, codigoQr=${codigoQr}, tipoFallaId=${tipoFallaId}, pagina=${paginaRecurrencias.number + 1})}">Siguiente</a>
+      </nav>
+    </section>
+
+    <section class="app-card reportes-panel" aria-labelledby="titulo-seguimiento">
+      <div class="reportes-panel__cabecera">
+        <div>
+          <h2 id="titulo-seguimiento">Seguimiento técnico</h2>
+          <p th:text="${informe.fallasSinCorrectivo() == 1 ? '1 falla confirmada sin correctivo vinculado hasta la fecha final.' : informe.fallasSinCorrectivo() + ' fallas confirmadas sin correctivo vinculado hasta la fecha final.'}"></p>
+        </div>
+        <svg class="reportes-icono" aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#historial'"></use></svg>
+      </div>
+      <ul class="reportes-lista reportes-pendientes" aria-label="Fallas sin correctivo vinculado" th:unless="${#lists.isEmpty(informe.pendientesCorrectivo())}">
+        <li class="reportes-fila__cabecera" th:each="falla : ${informe.pendientesCorrectivo()}">
+          <a class="historial-equipo__enlace" th:href="@{/incidencias/{id}(id=${falla.incidenciaId()})}" th:text="|${falla.codigoQr()} · ${falla.tipo()}|"></a>
+          <time class="reportes-detalle" th:datetime="${falla.fecha()}" th:text="${#temporals.format(falla.fecha(), 'dd/MM/yyyy HH:mm')}"></time>
+        </li>
+      </ul>
+      <div class="reportes-columnas">
+        <section>
+          <h3>Incidencias del periodo</h3>
+          <p class="reportes-vacio" th:if="${#lists.isEmpty(informe.incidencias())}">Sin incidencias en este periodo.</p>
+          <ul class="reportes-lista" th:unless="${#lists.isEmpty(informe.incidencias())}">
+            <li th:each="incidencia : ${informe.incidencias()}">
+              <div class="reportes-fila__cabecera">
+                <a class="historial-equipo__enlace" th:href="@{/incidencias/{id}(id=${incidencia.id()})}" th:text="|${incidencia.codigoQr()} · Incidencia #${incidencia.id()}|"></a>
+                <th:block th:replace="~{fragments/etiqueta-registro :: estado(${incidencia.archivada() ? 'archivada' : incidencia.estado()})}"></th:block>
+              </div>
+              <time class="reportes-detalle" th:datetime="${incidencia.fecha()}" th:text="${#temporals.format(incidencia.fecha(), 'dd/MM/yyyy HH:mm')}"></time>
+              <p class="reportes-extracto" th:text="${incidencia.descripcion()}"></p>
+              <p class="reportes-detalle" th:unless="${#strings.isEmpty(incidencia.resultado())}">
+                <span th:text="${incidencia.resultado()}"></span>
+                <span th:unless="${#strings.isEmpty(incidencia.causa())}" th:text="| · ${incidencia.causa()}|"></span>
+              </p>
+              <p class="reportes-extracto" th:unless="${#strings.isEmpty(incidencia.accion())}"><strong>Acción documentada.</strong> <span th:text="${incidencia.accion()}"></span></p>
+            </li>
+          </ul>
+        </section>
+        <section th:if="${informe.detalleMantenimientos()}">
+          <h3>Mantenimientos registrados</h3>
+          <p class="reportes-vacio" th:if="${#lists.isEmpty(informe.mantenimientos())}">Sin mantenimientos en este periodo.</p>
+          <ul class="reportes-lista" th:unless="${#lists.isEmpty(informe.mantenimientos())}">
+            <li th:each="mantenimiento : ${informe.mantenimientos()}">
+              <div class="reportes-fila__cabecera">
+                <a class="historial-equipo__enlace" th:href="@{/mantenimientos/{id}(id=${mantenimiento.id()})}" th:text="|${mantenimiento.codigoQr()} · Mantenimiento #${mantenimiento.id()}|"></a>
+                <th:block th:replace="~{fragments/etiqueta-registro :: estado(${mantenimiento.tipo()})}"></th:block>
+              </div>
+              <time class="reportes-detalle" th:datetime="${mantenimiento.fecha()}" th:text="${#temporals.format(mantenimiento.fecha(), 'dd/MM/yyyy HH:mm')}"></time>
+              <p class="reportes-extracto"><strong>Trabajo realizado.</strong> <span th:text="${mantenimiento.trabajo()}"></span></p>
+              <p class="reportes-detalle" th:if="${mantenimiento.incidenciaId() != null or mantenimiento.fallaId() != null}">
+                <a class="historial-equipo__enlace" th:if="${mantenimiento.incidenciaId() != null}" th:href="@{/incidencias/{id}(id=${mantenimiento.incidenciaId()})}" th:text="|Incidencia #${mantenimiento.incidenciaId()}|"></a>
+                <span aria-hidden="true" th:if="${mantenimiento.incidenciaId() != null and mantenimiento.fallaId() != null}"> · </span>
+                <span th:if="${mantenimiento.fallaId() != null}" th:text="|Falla #${mantenimiento.fallaId()}|"></span>
+              </p>
+              <p class="reportes-extracto" th:unless="${#strings.isEmpty(mantenimiento.componentes())}"><strong>Componentes.</strong> <span class="reportes-componentes" th:text="${mantenimiento.componentes()}"></span></p>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </section>
+
+    <section class="app-card reportes-panel" aria-labelledby="titulo-preventivos">
+      <div class="reportes-panel__cabecera">
+        <div>
+          <h2 id="titulo-preventivos">Seguimiento preventivo</h2>
+          <p>Equipos con mayor tiempo desde su último preventivo, al cierre del periodo.</p>
+        </div>
+        <svg class="reportes-icono" aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#herramienta'"></use></svg>
+      </div>
+      <p class="reportes-vacio" th:if="${#lists.isEmpty(informe.preventivos())}">Sin equipos para estos filtros.</p>
+      <ul class="reportes-lista reportes-preventivos" th:unless="${#lists.isEmpty(informe.preventivos())}">
+        <li class="reportes-fila__cabecera" th:each="preventivo : ${informe.preventivos()}">
+          <div>
+            <a class="historial-equipo__enlace" th:href="@{/equipos/{codigoQr}(codigoQr=${preventivo.codigoQr()})}" th:text="${preventivo.codigoQr()}"></a>
+            <span class="reportes-detalle" th:text="${preventivo.aula()}"></span>
+          </div>
+          <div>
+            <strong th:text="${preventivo.dias() == null ? 'Sin preventivo registrado' : (preventivo.dias() == 1 ? '1 día' : preventivo.dias() + ' días')}"></strong>
+            <time class="reportes-detalle" th:if="${preventivo.ultimoPreventivo() != null}" th:datetime="${preventivo.ultimoPreventivo()}" th:text="${#temporals.format(preventivo.ultimoPreventivo(), 'dd/MM/yyyy')}"></time>
+          </div>
+        </li>
+      </ul>
+    </section>
+  </th:block>
+</div>
+
+<section th:fragment="graficoCircular(titulo, barras, mensajeVacio)" class="reportes-grafico"
+  th:with="total=${#lists.isEmpty(barras) ? 0 : #aggregates.sum(barras.![cantidad()])}">
+  <h3 th:text="${titulo}"></h3>
+  <p class="reportes-vacio" th:if="${total == 0}" th:text="${mensajeVacio}"></p>
+  <div class="reportes-circular" th:if="${total > 0}">
+    <div class="reportes-circular__dibujo" aria-hidden="true">
+      <svg viewBox="0 0 110 110" focusable="false">
+        <circle class="reportes-circular__base" cx="55" cy="55" r="43"></circle>
+        <g transform="rotate(-90 55 55)">
+          <circle th:each="barra, segmento : ${barras}" class="reportes-circular__segmento" cx="55" cy="55" r="43"
+            th:with="anterior=${segmento.first ? 0 : #aggregates.sum(barras.subList(0, segmento.index).![cantidad()])}"
+            th:attr="pathLength=${total},stroke-dasharray=|${barra.cantidad()} ${total - barra.cantidad()}|,stroke-dashoffset=${0 - anterior},data-registro-color=${#strings.toLowerCase(barra.etiqueta())}"></circle>
+        </g>
+      </svg>
+      <span th:text="${total}"></span>
+    </div>
+    <ul class="reportes-circular__leyenda">
+      <li th:each="barra : ${barras}" th:attr="data-registro-color=${#strings.toLowerCase(barra.etiqueta())}">
+        <span th:text="${barra.etiqueta()}"></span>
+        <strong th:text="${barra.cantidad()}"></strong>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section th:fragment="grafico(titulo, barras, mensajeVacio)" class="reportes-grafico"
+  th:with="total=${#lists.isEmpty(barras) ? 0 : #aggregates.sum(barras.![cantidad()])}">
+  <h3 th:text="${titulo}"></h3>
+  <p class="reportes-vacio" th:if="${total == 0}" th:text="${mensajeVacio}"></p>
+  <ul class="reportes-barras" th:if="${total > 0}">
+    <li th:each="barra : ${barras}">
+      <div>
+        <span th:text="${barra.etiqueta()}"></span>
+        <strong th:text="${barra.cantidad()}"></strong>
+      </div>
+      <meter aria-hidden="true" th:max="${total}" th:value="${barra.cantidad()}"></meter>
+    </li>
+  </ul>
+</section>

@@ -1,0 +1,48 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="resultados" data-historial-resultados
+  th:attr="data-pagina=${incidencias.number},data-total=${incidencias.totalElements}">
+  <div class="registro-lista" th:if="${!incidencias.empty}">
+    <article class="registro-item registro-con-enlace" th:each="incidencia : ${incidencias.content}">
+      <th:block th:replace="~{fragments/etiqueta-registro :: icono(${incidencia.archivada ? 'archivada' : incidencia.estado}, ${incidencia.archivada ? 'archivo' : 'incidencia'})}"></th:block>
+      <div class="registro-item__contenido">
+        <div class="registro-item__cabecera">
+          <strong th:text="${incidencia.codigoQr}">PC-001</strong>
+          <th:block th:replace="~{fragments/etiqueta-registro :: estado(${incidencia.archivada ? 'archivada' : incidencia.estado})}"></th:block>
+          <span class="registro-item__causa" th:text="${incidencia.causa == null ? 'Por determinar' : incidencia.causa.etiqueta}">Por determinar</span>
+        </div>
+        <p class="registro-item__descripcion" th:text="${incidencia.descripcion}">Descripción</p>
+        <div class="registro-item__meta">
+          <span th:text="${incidencia.reportante}">Reportante</span>
+          <time th:datetime="${incidencia.fechaRegistro}" th:text="${#temporals.format(incidencia.fechaRegistro, 'dd/MM/yyyy · HH:mm')}">Fecha</time>
+        </div>
+      </div>
+      <a class="btn btn-outline-secondary btn-sm registro-item__detalle"
+        th:href="@{/incidencias/{id}(id=${incidencia.id}, equipo=${equipoFiltro}, estado=${estadoFiltro}, causa=${causaFiltro}, archivo=${archivoFiltro}, pagina=${incidencias.number})}">Ver detalle</a>
+    </article>
+  </div>
+
+  <div class="registro-vacio" th:if="${incidencias.empty and equipoFiltro.isEmpty() and estadoFiltro.isEmpty() and causaFiltro.isEmpty() and archivoFiltro == 'activas'}">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#historial"></use></svg>
+    <h3>Sin incidencias</h3>
+    <p>Los reportes aparecerán aquí.</p>
+    <a class="btn btn-primary" th:href="@{/incidencias/nueva}">Reportar incidencia</a>
+  </div>
+  <div class="registro-vacio" th:if="${incidencias.empty and (!equipoFiltro.isEmpty() or !estadoFiltro.isEmpty() or !causaFiltro.isEmpty() or archivoFiltro != 'activas')}">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#busqueda"></use></svg>
+    <h3>Sin coincidencias</h3>
+    <p>Cambia el texto o el filtro para ampliar la búsqueda.</p>
+  </div>
+
+  <nav class="incidencias-paginacion" aria-label="Paginación de incidencias" th:if="${incidencias.totalPages > 1}">
+    <span class="small text-body-secondary" data-pagina-actual tabindex="-1" th:text="|Página ${incidencias.number + 1} de ${incidencias.totalPages}|">Página</span>
+    <div class="incidencias-paginacion__acciones">
+      <a class="btn btn-outline-secondary btn-sm" data-historial-pagina th:if="${!incidencias.first}"
+        th:href="@{/incidencias(pagina=${incidencias.number - 1}, equipo=${equipoFiltro}, estado=${estadoFiltro}, causa=${causaFiltro}, archivo=${archivoFiltro})}">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#anterior"></use></svg>Anterior
+      </a>
+      <a class="btn btn-outline-secondary btn-sm" data-historial-pagina th:if="${!incidencias.last}"
+        th:href="@{/incidencias(pagina=${incidencias.number + 1}, equipo=${equipoFiltro}, estado=${estadoFiltro}, causa=${causaFiltro}, archivo=${archivoFiltro})}">
+        Siguiente<svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#siguiente"></use></svg>
+      </a>
+    </div>
+  </nav>
+</div>

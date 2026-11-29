@@ -1,0 +1,160 @@
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="diagnostico" class="flujo-detalle__seccion" aria-labelledby="titulo-diagnostico"
+  th:with="puedeDiagnosticar=${puedeRegistrarMantenimiento and !incidencia.archivada}, fallasPorVerificar=${incidencia.fallas.?[estado.name() == 'POR_VERIFICAR']}">
+  <h2 class="h6 mb-3" id="titulo-diagnostico">Diagnóstico técnico</h2>
+  <dl class="flujo-detalle__datos flujo-detalle__datos--interiores">
+    <dt>Causa</dt><dd th:text="${incidencia.causa == null ? 'Por determinar' : incidencia.causa.etiqueta}">Por determinar</dd>
+    <dt>Resultado</dt><dd th:text="${incidencia.resultadoDiagnostico == null ? 'Pendiente de diagnóstico' : incidencia.resultadoDiagnostico.etiqueta}">Pendiente de diagnóstico</dd>
+    <th:block th:if="${incidencia.fechaDiagnostico != null}">
+      <dt>Evidencia</dt><dd class="text-break" th:text="${incidencia.evidenciaDiagnostico}">Evidencia</dd>
+      <th:block th:if="${incidencia.accionDiagnostico != null}">
+        <dt>Acción realizada</dt><dd class="text-break" th:text="${incidencia.accionDiagnostico}">Acción</dd>
+      </th:block>
+      <dt>Revisado por</dt>
+      <dd>
+        <span th:text="${incidencia.diagnosticadaPor}">Responsable</span> ·
+        <time th:datetime="${incidencia.fechaDiagnostico}" th:text="${#temporals.format(incidencia.fechaDiagnostico, 'dd/MM/yyyy · HH:mm')}">Fecha</time>
+      </dd>
+    </th:block>
+  </dl>
+
+  <th:block th:if="${puedeRegistrarMantenimiento and !puedeDiagnosticar}" th:object="${diagnosticoForm}">
+    <div th:replace="~{fragments/validacion :: general}"></div>
+  </th:block>
+  <th:block th:if="${puedeRegistrarMantenimiento and fallaDescarteId != null and (!puedeDiagnosticar or !fallasPorVerificar.![id].contains(fallaDescarteId))}" th:object="${descarteFallaForm}">
+    <div th:replace="~{fragments/validacion :: general}"></div>
+  </th:block>
+  <th:block th:if="${puedeDiagnosticar}">
+    <div class="flujo-detalle__sugerencia" th:if="${incidencia.sugerencia != null}">
+      <p class="mb-2"><strong>Sugerencia</strong> <span th:text="${incidencia.sugerencia.causa.etiqueta}">Por determinar</span></p>
+      <ul class="mb-0 ps-3">
+        <li th:each="comprobacion : ${incidencia.sugerencia.comprobaciones}" th:text="${comprobacion}">Revisar el equipo.</li>
+      </ul>
+    </div>
+    <button class="btn btn-outline-secondary equipo-accion flujo-detalle__boton mt-3" type="button" data-bs-toggle="modal" data-bs-target="#modal-diagnostico">
+      <span class="material-symbols-outlined" aria-hidden="true">fact_check</span>
+      Registrar diagnóstico
+    </button>
+    <div class="modal fade" id="modal-diagnostico" tabindex="-1" aria-labelledby="titulo-modal-diagnostico" aria-hidden="true"
+      th:object="${diagnosticoForm}" th:attr="data-abrir-modal=${#fields.hasAnyErrors()}">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h3 class="modal-title fs-5" id="titulo-modal-diagnostico">Registrar diagnóstico</h3>
+            <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+          <form method="post" data-diagnostico data-validacion-formulario aria-labelledby="titulo-modal-diagnostico"
+        th:object="${diagnosticoForm}" th:action="@{/incidencias/{id}/diagnostico(id=${incidencia.id})}">
+        <div class="modal-body">
+        <div th:replace="~{fragments/validacion :: general}"></div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="causa-diagnostico">Causa observada</label>
+            <select class="form-select" id="causa-diagnostico" th:field="*{causa}" th:errorclass="is-invalid" data-mensaje-requerido="Selecciona una causa." required>
+              <option value="">Selecciona una causa</option>
+              <option th:each="causa : ${causasIncidencia}" th:value="${causa.name()}" th:text="${causa.etiqueta}"></option>
+            </select>
+            <p th:replace="~{fragments/validacion :: campo('causa-diagnostico', 'causa')}"></p>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="resultado-diagnostico">Resultado técnico</label>
+            <select class="form-select" id="resultado-diagnostico" th:field="*{resultado}" th:errorclass="is-invalid" data-mensaje-requerido="Selecciona un resultado." required>
+              <option value="">Selecciona un resultado</option>
+              <option th:each="resultado : ${resultadosDiagnostico}" th:value="${resultado.name()}" th:text="${resultado.etiqueta}"></option>
+            </select>
+            <p th:replace="~{fragments/validacion :: campo('resultado-diagnostico', 'resultado')}"></p>
+          </div>
+          <div class="col-12" data-grupo-falla-historica th:if="${!fallasPorVerificar.isEmpty()}">
+            <label class="form-label" for="falla-historica">Registro por verificar</label>
+            <select class="form-select" id="falla-historica" th:field="*{fallaId}" th:errorclass="is-invalid" aria-describedby="falla-historica-ayuda">
+              <option value="">Registrar una falla nueva</option>
+              <option th:each="falla : ${fallasPorVerificar}" th:value="${falla.id}" th:text="|#${falla.id} · ${falla.tipoFalla}|"></option>
+            </select>
+            <p th:replace="~{fragments/validacion :: campo('falla-historica', 'fallaId')}"></p>
+            <p class="form-text mb-0" id="falla-historica-ayuda">Selecciona el registro existente si la evidencia corresponde a esa misma falla.</p>
+          </div>
+          <div class="col-12" data-grupo-tipo-falla>
+            <label class="form-label" for="tipo-falla-diagnostico">Tipo de falla confirmada</label>
+            <select class="form-select" id="tipo-falla-diagnostico" th:field="*{tipoFallaId}" th:errorclass="is-invalid" data-mensaje-requerido="Selecciona un tipo de falla.">
+              <option value="">Selecciona un tipo</option>
+              <option th:each="tipo : ${tiposFalla}" th:value="${tipo.id}" th:text="|${tipo.categoria} · ${tipo.nombre}|"></option>
+            </select>
+            <p th:replace="~{fragments/validacion :: campo('tipo-falla-diagnostico', 'tipoFallaId')}"></p>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="evidencia-diagnostico">Evidencia</label>
+            <textarea class="form-control" id="evidencia-diagnostico" th:field="*{evidencia}" th:errorclass="is-invalid" rows="3" maxlength="1000"
+              placeholder="Indica qué comprobaste y cuál fue el resultado." data-mensaje-requerido="Registra la evidencia del diagnóstico." required></textarea>
+            <p th:replace="~{fragments/validacion :: campo('evidencia-diagnostico', 'evidencia')}"></p>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="accion-diagnostico">Acción realizada</label>
+            <textarea class="form-control" id="accion-diagnostico" th:field="*{accion}" th:errorclass="is-invalid" rows="2" maxlength="1000"
+              aria-describedby="accion-diagnostico-ayuda" data-mensaje-requerido="Indica cómo se resolvió la incidencia."></textarea>
+            <p th:replace="~{fragments/validacion :: campo('accion-diagnostico', 'accion')}"></p>
+            <p class="form-text mb-0" id="accion-diagnostico-ayuda">Para cerrar sin falla comprobada, indica cómo resolviste la incidencia.</p>
+          </div>
+        </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button>
+          <button class="btn btn-primary" type="submit">Guardar diagnóstico</button>
+        </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </th:block>
+
+  <div class="mt-4" th:if="${!incidencia.fallas.isEmpty()}">
+    <h3 class="h6 mb-2">Registros de falla</h3>
+    <ul class="list-group list-group-flush mb-0">
+      <li class="list-group-item px-0" th:each="falla : ${incidencia.fallas}">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <strong th:text="|#${falla.id} · ${falla.tipoFalla}|">Tipo de falla</strong>
+          <span class="registro-item__estado" th:text="${falla.estado.etiqueta}">Por verificar</span>
+        </div>
+        <p class="text-break mb-0" th:text="${falla.evidencia ?: falla.descripcion}">Detalle de la falla</p>
+        <p class="small text-body-secondary mb-0" th:if="${falla.fechaVerificacion != null}">
+          <span th:text="${falla.verificadaPor}">Responsable</span> ·
+          <time th:datetime="${falla.fechaVerificacion}" th:text="${#temporals.format(falla.fechaVerificacion, 'dd/MM/yyyy · HH:mm')}">Fecha</time>
+        </p>
+        <th:block th:if="${puedeDiagnosticar and falla.estado.name() == 'POR_VERIFICAR'}">
+          <th:block th:with="campo=|evidencia-descarte-${falla.id}|, modal=|modal-descarte-${falla.id}|, titulo=|titulo-descarte-${falla.id}|">
+            <button class="btn btn-outline-danger equipo-accion flujo-detalle__boton mt-2" type="button" data-bs-toggle="modal" th:attr="data-bs-target=|#${modal}|">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#descartar"></use></svg>
+              Descartar registro #<span th:text="${falla.id}">1</span>
+            </button>
+            <div class="modal fade" tabindex="-1" aria-hidden="true" th:id="${modal}" th:attr="aria-labelledby=${titulo},data-abrir-modal=${fallaDescarteId == falla.id}">
+              <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content">
+                  <div class="modal-header">
+                    <h3 class="modal-title fs-5" th:id="${titulo}">Descartar registro #<span th:text="${falla.id}">1</span></h3>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                  </div>
+            <form method="post" data-validacion-formulario th:attr="aria-labelledby=${titulo}" th:object="${descarteFallaForm}"
+              th:action="@{/incidencias/{id}/fallas/{fallaId}/descartar(id=${incidencia.id}, fallaId=${falla.id})}">
+              <div class="modal-body">
+              <th:block th:if="${fallaDescarteId == falla.id}"><div th:replace="~{fragments/validacion :: general}"></div></th:block>
+              <label class="form-label" th:for="${campo}">Evidencia del descarte</label>
+              <textarea class="form-control" th:id="${campo}" name="evidencia" rows="2" maxlength="1000"
+                th:classappend="${fallaDescarteId == falla.id and #fields.hasErrors('evidencia')} ? 'is-invalid'" th:text="${fallaDescarteId == falla.id ? descarteFallaForm.evidencia : ''}"
+                data-mensaje-requerido="Explica qué comprobaste para descartar el registro." required></textarea>
+              <th:block th:if="${fallaDescarteId == falla.id}">
+                <p th:replace="~{fragments/validacion :: campo(${campo}, 'evidencia')}"></p>
+              </th:block>
+              <p class="invalid-feedback" th:unless="${fallaDescarteId == falla.id}" th:attr="data-error-campo=${campo}"></p>
+              </div>
+              <div class="modal-footer">
+                <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button>
+                <button class="btn btn-primary" type="submit">Confirmar descarte</button>
+              </div>
+            </form>
+                </div>
+              </div>
+            </div>
+          </th:block>
+        </th:block>
+      </li>
+    </ul>
+  </div>
+</section>

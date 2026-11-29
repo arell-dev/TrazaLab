@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments/head :: head('Nuevo mantenimiento')}"></head>
+
+<body>
+  <div class="app-layout">
+    <div th:replace="~{fragments/sidebar :: sidebar('mantenimientos')}"></div>
+    <div class="app-main">
+      <div th:replace="~{fragments/header :: header}"></div>
+      <main class="container-fluid app-content app-content--narrow">
+        <a class="flujo-regresar d-inline-flex align-items-center gap-2 text-decoration-none mb-4"
+          th:href="${incidenciaOrigenId != null} ? @{/incidencias/{id}(id=${incidenciaOrigenId})} : @{/mantenimientos}">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#anterior"></use></svg>Volver
+        </a>
+        <div class="flujo-encabezado">
+          <span class="flujo-encabezado__icono" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#herramienta"></use></svg></span>
+          <h1>Nuevo mantenimiento</h1>
+        </div>
+
+        <section class="flujo-panel" aria-label="Registro de mantenimiento">
+          <form id="formulario-mantenimiento" class="flujo-asistente" data-validacion-formulario th:action="@{/mantenimientos}" th:object="${registroMantenimiento}"
+            th:attr="data-equipo-url=@{/api/mantenimientos/equipo}, data-incidencia-id=${incidenciaOrigenId}, data-qr-invalido=${#fields.hasErrors('codigoQr')}, data-initial-falla=*{fallaId}, data-initial-componente=*{serieComponenteActual}, data-initial-step=${pasoInicialMantenimiento ?: 1}"
+            method="post" novalidate>
+            <input type="hidden" th:field="*{codigoQr}">
+            <input type="hidden" name="incidenciaOrigenId" th:if="${incidenciaOrigenId != null}" th:value="${incidenciaOrigenId}">
+            <div class="mx-3 mt-3" th:if="${#fields.hasGlobalErrors()}">
+              <th:block th:replace="~{fragments/validacion :: general}"></th:block>
+            </div>
+            <nav aria-label="Secciones del mantenimiento">
+              <ol class="mantenimiento-pasos list-unstyled mb-0">
+                <li>
+                  <button class="mantenimiento-pasos__boton is-active" type="button" data-step-indicator="1" aria-controls="paso-mantenimiento-equipo" aria-current="step" aria-disabled="true">
+                    <span class="mantenimiento-pasos__numero" aria-hidden="true">1</span> Equipo y tipo
+                  </button>
+                </li>
+                <li>
+                  <button class="mantenimiento-pasos__boton" type="button" data-step-indicator="2" aria-controls="paso-mantenimiento-trabajo" disabled>
+                    <span class="mantenimiento-pasos__numero" aria-hidden="true">2</span> Trabajo realizado
+                  </button>
+                </li>
+                <li>
+                  <button class="mantenimiento-pasos__boton" type="button" data-step-indicator="3" aria-controls="paso-mantenimiento-componentes" disabled>
+                    <span class="mantenimiento-pasos__numero" aria-hidden="true">3</span> Componentes
+                  </button>
+                </li>
+                <li>
+                  <button class="mantenimiento-pasos__boton" type="button" data-step-indicator="4" aria-controls="paso-mantenimiento-revision" disabled>
+                    <span class="mantenimiento-pasos__numero" aria-hidden="true">4</span> Revisión
+                  </button>
+                </li>
+              </ol>
+            </nav>
+
+            <div class="flujo-asistente__cuerpo">
+              <div class="flujo-asistente__pasos">
+                <section id="paso-mantenimiento-equipo" data-step-panel="1" aria-labelledby="titulo-paso-equipo">
+                  <h2 class="h4 mb-4" id="titulo-paso-equipo" tabindex="-1">Equipo y tipo</h2>
+                  <div class="mb-4">
+                    <th:block th:if="${incidenciaOrigenId == null}">
+                      <div th:replace="~{fragments/selector-equipo :: selector}"></div>
+                    </th:block>
+                    <div th:if="${incidenciaOrigenId != null}">
+                      <label class="form-label" for="busqueda-equipo">Equipo vinculado</label>
+                      <input class="form-control" id="busqueda-equipo" type="text" th:value="*{codigoQr}" aria-describedby="origen-mantenimiento" data-entrada-equipo readonly>
+                      <p class="form-text mb-0" id="origen-mantenimiento">Este mantenimiento se vinculará a la
+                        <a th:href="@{/incidencias/{id}(id=${incidenciaOrigenId})}" th:text="|incidencia #${incidenciaOrigenId}|">incidencia</a>.
+                      </p>
+                    </div>
+                    <th:block th:replace="~{fragments/validacion :: campo('busqueda-equipo', 'codigoQr')}"></th:block>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label" for="tipo">Tipo</label>
+                    <select class="form-select" id="tipo" th:field="*{tipo}" th:errorclass="is-invalid"
+                      data-mensaje-requerido="Selecciona el tipo de mantenimiento." required>
+                      <option value="" disabled>Selecciona el tipo</option>
+                      <option value="preventivo">Preventivo</option>
+                      <option value="correctivo">Correctivo</option>
+                    </select>
+                    <th:block th:replace="~{fragments/validacion :: campo('tipo', 'tipo')}"></th:block>
+                  </div>
+                  <div data-grupo-falla hidden>
+                    <label class="form-label" for="fallaId">Falla confirmada</label>
+                    <select class="form-select" id="fallaId" th:field="*{fallaId}" th:errorclass="is-invalid"
+                      aria-describedby="falla-mantenimiento-ayuda" data-mensaje-requerido="Selecciona la falla asociada al mantenimiento correctivo.">
+                      <option value="">Selecciona una falla</option>
+                    </select>
+                    <th:block th:replace="~{fragments/validacion :: campo('fallaId', 'fallaId')}"></th:block>
+                    <div class="form-text" id="falla-mantenimiento-ayuda" th:text="${incidenciaOrigenId == null ? 'Fallas confirmadas de este equipo.' : 'Fallas confirmadas de la incidencia vinculada.'}">Fallas confirmadas de este equipo.</div>
+                  </div>
+                  <div class="alert alert-danger mt-3 mb-2" role="alert" data-equipo-error hidden></div>
+                  <p class="small text-body-secondary" data-equipo-cargando hidden>Cargando fallas y componentes…</p>
+                  <button class="btn btn-outline-secondary" type="button" data-equipo-reintentar hidden>Reintentar</button>
+                </section>
+
+                <section id="paso-mantenimiento-trabajo" data-step-panel="2" aria-labelledby="titulo-paso-trabajo" hidden>
+                  <h2 class="h4 mb-4" id="titulo-paso-trabajo" tabindex="-1">Trabajo realizado</h2>
+                  <label class="form-label" for="descripcion">Descripción</label>
+                  <textarea class="form-control" id="descripcion" th:field="*{descripcion}" rows="5" maxlength="1000" th:errorclass="is-invalid"
+                    data-mensaje-requerido="Describe el trabajo realizado." required></textarea>
+                  <th:block th:replace="~{fragments/validacion :: campo('descripcion', 'descripcion')}"></th:block>
+                  <p class="small text-body-secondary text-end mt-2 mb-0"><span data-conteo-caracteres>0</span>/1000</p>
+                </section>
+
+                <section id="paso-mantenimiento-componentes" data-step-panel="3" aria-labelledby="titulo-paso-componentes" hidden>
+                  <h2 class="h4 mb-4" id="titulo-paso-componentes" tabindex="-1">Componentes</h2>
+                  <div class="mb-4">
+                    <label class="form-label" for="accionComponente">Acción sobre el componente</label>
+                    <select class="form-select" id="accionComponente" th:field="*{accionComponente}" th:errorclass="is-invalid">
+                      <option value="">Sin cambios</option>
+                      <option value="intervenido">Intervenir</option>
+                      <option value="instalado">Instalar</option>
+                      <option value="reemplazado">Reemplazar</option>
+                      <option value="retirado">Retirar</option>
+                    </select>
+                    <th:block th:replace="~{fragments/validacion :: campo('accionComponente', 'accionComponente')}"></th:block>
+                  </div>
+                  <div class="mb-3" data-serie-actual hidden>
+                    <label class="form-label" for="serieComponenteActual">Componente instalado</label>
+                    <select class="form-select" id="serieComponenteActual" th:field="*{serieComponenteActual}" th:errorclass="is-invalid"
+                      data-mensaje-requerido="Selecciona el componente instalado.">
+                      <option value="">Selecciona un componente</option>
+                    </select>
+                    <th:block th:replace="~{fragments/validacion :: campo('serieComponenteActual', 'serieComponenteActual')}"></th:block>
+                  </div>
+                  <div data-componente-nuevo hidden>
+                    <fieldset class="flujo-grupo">
+                      <legend>Nuevo componente</legend>
+                      <div class="mb-2">
+                        <label class="form-label" for="nombreComponenteNuevo">Nombre</label>
+                        <input class="form-control" id="nombreComponenteNuevo" type="text" th:field="*{nombreComponenteNuevo}" maxlength="100"
+                          th:errorclass="is-invalid" data-mensaje-requerido="Ingresa el nombre del componente.">
+                        <th:block th:replace="~{fragments/validacion :: campo('nombreComponenteNuevo', 'nombreComponenteNuevo')}"></th:block>
+                      </div>
+                      <div class="mb-2">
+                        <label class="form-label" for="tipoComponenteNuevo">Tipo</label>
+                        <input class="form-control" id="tipoComponenteNuevo" type="text" th:field="*{tipoComponenteNuevo}" maxlength="60"
+                          th:errorclass="is-invalid" data-mensaje-requerido="Ingresa el tipo de componente.">
+                        <th:block th:replace="~{fragments/validacion :: campo('tipoComponenteNuevo', 'tipoComponenteNuevo')}"></th:block>
+                      </div>
+                      <div>
+                        <label class="form-label" for="serieComponenteNuevo">Número de serie</label>
+                        <input class="form-control" id="serieComponenteNuevo" type="text" th:field="*{serieComponenteNuevo}" maxlength="80"
+                          th:errorclass="is-invalid" data-mensaje-requerido="Ingresa la serie del componente nuevo.">
+                        <th:block th:replace="~{fragments/validacion :: campo('serieComponenteNuevo', 'serieComponenteNuevo')}"></th:block>
+                      </div>
+                    </fieldset>
+                  </div>
+                </section>
+
+                <section id="paso-mantenimiento-revision" data-step-panel="4" aria-labelledby="titulo-paso-revision" hidden>
+                  <h2 class="h4 mb-1" id="titulo-paso-revision" tabindex="-1">Revisar</h2>
+                  <dl class="flujo-detalle__datos">
+                    <dt>Equipo</dt><dd data-resumen-equipo>—</dd>
+                    <th:block th:if="${incidenciaOrigenId != null}">
+                      <dt>Incidencia vinculada</dt><dd th:text="|#${incidenciaOrigenId}|">#1</dd>
+                    </th:block>
+                    <dt>Tipo</dt><dd data-resumen-tipo>—</dd>
+                    <dt>Falla</dt><dd data-resumen-falla>—</dd>
+                    <dt>Trabajo</dt><dd class="text-break" data-resumen-descripcion>—</dd>
+                    <dt>Componente</dt><dd class="text-break" data-resumen-componente>—</dd>
+                  </dl>
+                  <p class="small text-body-secondary mb-2" th:if="${incidenciaOrigenId != null}">Al guardar, la incidencia quedará cerrada.</p>
+                  <p class="small text-body-secondary mb-0">La fecha y tu cuenta se registran al guardar.</p>
+                </section>
+              </div>
+
+              <aside class="flujo-asistente__equipo" data-equipo-resumen hidden aria-labelledby="titulo-equipo-verificado">
+                <div class="flujo-equipo-resumen">
+                  <h2 class="h6" id="titulo-equipo-verificado" data-equipo-titulo>Equipo</h2>
+                  <p class="mb-2" data-equipo-modelo>—</p>
+                  <p class="small text-body-secondary mb-0" data-equipo-ubicacion>—</p>
+                  <p class="small text-body-secondary mt-2 mb-0" data-equipo-serie>—</p>
+                </div>
+              </aside>
+            </div>
+
+            <footer class="flujo-formulario__acciones border-top p-3">
+              <div>
+                <a class="btn btn-outline-secondary" data-step-cancel
+                  th:href="${incidenciaOrigenId != null} ? @{/incidencias/{id}(id=${incidenciaOrigenId})} : @{/mantenimientos}">Cancelar</a>
+                <button class="btn btn-outline-secondary" type="button" data-step-back hidden>Anterior</button>
+              </div>
+              <div>
+                <button class="btn btn-primary" type="button" data-step-next>Continuar</button>
+                <button class="btn btn-primary" type="submit" data-step-submit hidden>Guardar mantenimiento</button>
+              </div>
+            </footer>
+          </form>
+        </section>
+      </main>
+    </div>
+  </div>
+  <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+  <script type="module" th:src="@{/js/mantenimientos/nuevo.js}"></script>
+</body>
+
+</html>

@@ -1,4 +1,5 @@
 import { inicializarUbicacion } from "./ubicacion.js";
+import { inicializarPanelFiltros } from "../componentes/panel-filtros.js";
 
 const panel = document.querySelector("[data-disponibilidad]");
 const destino = panel.querySelector("[data-resultados-destino]");
@@ -9,8 +10,6 @@ const formulario = document.querySelector("[data-busqueda-equipos]");
 const busqueda = formulario.querySelector("[name=buscar]");
 const campoUbicacion = formulario.querySelector("[name=ubicacionId]");
 const casillas = Array.from(formulario.querySelectorAll("[name=estado]"));
-const botonFiltros = formulario.querySelector("[data-abrir-filtros]");
-const panelFiltros = formulario.querySelector("[data-panel-filtros]");
 const conteo = formulario.querySelector("[data-conteo-filtros]");
 let controlador;
 let secuencia = 0;
@@ -152,10 +151,7 @@ casillas.forEach((casilla) => {
   });
 });
 
-botonFiltros.addEventListener("click", () => {
-  panelFiltros.hidden = !panelFiltros.hidden;
-  botonFiltros.setAttribute("aria-expanded", String(!panelFiltros.hidden));
-});
+inicializarPanelFiltros(formulario.querySelector(".filtro-equipos"));
 
 formulario.querySelector("[data-limpiar-filtros]").addEventListener("click", () => {
   casillas.forEach((casilla) => {
@@ -163,21 +159,6 @@ formulario.querySelector("[data-limpiar-filtros]").addEventListener("click", () 
   });
   actualizarConteo();
   cargar("0", true);
-});
-
-document.addEventListener("click", (evento) => {
-  if (!evento.target.closest(".filtro-equipos")) {
-    panelFiltros.hidden = true;
-    botonFiltros.setAttribute("aria-expanded", "false");
-  }
-});
-
-document.addEventListener("keydown", (evento) => {
-  if (evento.key === "Escape" && !panelFiltros.hidden) {
-    panelFiltros.hidden = true;
-    botonFiltros.setAttribute("aria-expanded", "false");
-    botonFiltros.focus();
-  }
 });
 
 panel.addEventListener("click", (evento) => {

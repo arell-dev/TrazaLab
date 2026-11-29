@@ -16,6 +16,25 @@ public interface ComputadoraRepository extends JpaRepository<Computadora, Intege
     @EntityGraph(attributePaths = {"ubicacion", "ubicacion.sede"})
     Optional<Computadora> findByCodigoQrIgnoreCase(String codigoQr);
 
+    @EntityGraph(attributePaths = {"ubicacion"})
+    @Query("""
+            SELECT computadora
+            FROM Computadora computadora
+            JOIN computadora.ubicacion ubicacion
+            WHERE LOWER(ubicacion.sede.nombre) = LOWER(:sede)
+                AND (
+                    LOCATE(LOWER(:texto), LOWER(computadora.codigoQr)) > 0
+                    OR LOCATE(LOWER(:texto), LOWER(computadora.numeroSerie)) > 0
+                    OR LOCATE(LOWER(:texto), LOWER(computadora.marca)) > 0
+                    OR LOCATE(LOWER(:texto), LOWER(computadora.modelo)) > 0
+                    OR LOCATE(LOWER(:texto), LOWER(ubicacion.nombre)) > 0
+                    OR LOCATE(LOWER(:texto), LOWER(ubicacion.detalle)) > 0
+                )
+            ORDER BY CASE WHEN LOWER(computadora.codigoQr) = LOWER(:texto) THEN 0 ELSE 1 END,
+                computadora.codigoQr, computadora.id
+            """)
+    List<Computadora> buscarParaSeleccion(@Param("sede") String sede, @Param("texto") String texto, Pageable pageable);
+
     @EntityGraph(attributePaths = {"ubicacion", "ubicacion.sede"})
     @Query("""
             SELECT computadora

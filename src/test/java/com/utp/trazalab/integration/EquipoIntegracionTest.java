@@ -51,7 +51,8 @@ class EquipoIntegracionTest extends BaseIntegracion {
             servicio.registrar(
                     reportante.getId(),
                     computadora.getCodigoQr(),
-                    "Incidencia de prueba " + numero + ".");
+                    "Incidencia de prueba " + numero + ".",
+                    tipoFallaPredeterminado().getId());
         }
 
         mockMvc.perform(get("/api/computadoras/historial")
@@ -82,7 +83,7 @@ class EquipoIntegracionTest extends BaseIntegracion {
         mockMvc.perform(get("/equipos/escaneo"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("data-lector-iniciar")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-lector-entrada")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-entrada-equipo")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("/equipos/buscar")));
 
         mockMvc.perform(get("/equipos/buscar").param("codigoQr", " "))
@@ -92,17 +93,50 @@ class EquipoIntegracionTest extends BaseIntegracion {
         mockMvc.perform(get("/equipos/buscar").param("codigoQr", computadora.getCodigoQr()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/equipos/QR-TEST-001"));
+
+        mockMvc.perform(get("/equipos/buscar").param("texto", " qr-test-001 "))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/equipos/QR-TEST-001"));
+
+        mockMvc.perform(get("/equipos/buscar").param("codigoQr", "QR-INEXISTENTE"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("textoBusqueda", "QR-INEXISTENTE"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("No se encontró un equipo con ese código QR")));
+    }
+
+    @Test
+    void muestraCoincidenciasYErroresDeBusquedaConElFormularioWeb() throws Exception {
+        for (String consulta : List.of("SERIE-TEST-001", "HP", "Mini", "A0301")) {
+            mockMvc.perform(get("/equipos/buscar").param("texto", consulta))
+                    .andExpect(status().isOk())
+                    .andExpect(model().attribute("textoBusqueda", consulta))
+                    .andExpect(content().string(org.hamcrest.Matchers.containsString("/equipos/buscar?codigoQr=QR-TEST-001")));
+        }
+
+        mockMvc.perform(get("/equipos/buscar").param("texto", "  "))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Escribe entre 2 y 100 caracteres")));
+
+        mockMvc.perform(get("/equipos/buscar").param("texto", "equipo-inexistente"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("No se encontraron equipos.")));
     }
 
     @Test
     void fichaDeEquipoMuestraElHistorialTecnicoYLaUbicacion() throws Exception {
-        servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "La fuente de poder no responde.");
+        registrarConClasificacionPredeterminada("La fuente de poder no responde.");
 
         mockMvc.perform(get("/equipos/{codigoQr}", computadora.getCodigoQr()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Historial técnico")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("La fuente de poder no responde.")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("UTP Sede Piura")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/incidencias/nueva?codigoQr=QR-TEST-001")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Registrar mantenimiento"))));
+
+        mockMvc.perform(get("/equipos/{codigoQr}", computadora.getCodigoQr())
+                        .with(user("tecnico@prueba.local").authorities(new SimpleGrantedAuthority("ROLE_Técnico de Soporte"))))
+                .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Registrar mantenimiento")));
     }
 
@@ -442,8 +476,7 @@ class EquipoIntegracionTest extends BaseIntegracion {
         Integer tipoFallaId = tiposFalla.findAllByOrderByCategoria_NombreAscNombreAsc().getFirst().getId();
         IncidenciaRegistradaDto incidencia = servicio.registrar(
                 reportante.getId(), computadora.getCodigoQr(), "Equipo reinicia sin aviso.", tipoFallaId);
-        Integer fallaId = jdbcTemplate.queryForObject(
-                "SELECT falla_id FROM falla WHERE incidencia_id = ?", Integer.class, incidencia.id());
+        Integer fallaId = confirmarFalla(incidencia.id(), tipoFallaId);
 
         servicioMantenimiento.registrar(
                 tecnico.getId(),
