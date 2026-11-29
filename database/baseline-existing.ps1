@@ -4,23 +4,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'configuracion.ps1')
 
-$projectRoot = Split-Path -Parent $PSScriptRoot
-$envFile = Join-Path $projectRoot '.env'
-
-if (-not (Test-Path -LiteralPath $envFile)) {
-    throw 'No se encontró .env en la raíz del proyecto.'
+$archivoUsuario = Join-Path (Get-TrazaLabSecretos).Base 'spring.datasource.username'
+if (-not (Test-Path -LiteralPath $archivoUsuario -PathType Leaf)) {
+    throw 'Ejecuta database/nuevo-secretos.ps1 para preparar la conexión a PostgreSQL.'
 }
 
-$dbUserLine = Get-Content -LiteralPath $envFile |
-    Where-Object { $_ -match '^SPRING_DATASOURCE_USERNAME=' } |
-    Select-Object -First 1
-
-if (-not $dbUserLine) {
-    throw 'Define SPRING_DATASOURCE_USERNAME en .env.'
-}
-
-$dbUser = ($dbUserLine -split '=', 2)[1].Trim()
+$dbUser = [IO.File]::ReadAllText($archivoUsuario)
 $health = docker inspect --format '{{.State.Health.Status}}' trazalab-postgres
 
 if ($LASTEXITCODE -ne 0 -or $health.Trim() -ne 'healthy') {
@@ -82,16 +73,7 @@ try {
     $env:TRAZALAB_CONSOLE_ENABLED = 'false'
     $env:TRAZALAB_SEED_ENABLED = 'false'
 
-    Push-Location $projectRoot
-    try {
-        & .\mvnw.cmd -q spring-boot:run
-        if ($LASTEXITCODE -ne 0) {
-            throw 'La aplicación no pudo registrar la línea base Flyway.'
-        }
-    }
-    finally {
-        Pop-Location
-    }
+    Invoke-TrazaLabMaven -Argumentos @('-q', 'spring-boot:run')
 }
 finally {
     foreach ($name in $environmentNames) {

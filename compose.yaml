@@ -5,17 +5,26 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: trazalab
-      POSTGRES_USER: ${SPRING_DATASOURCE_USERNAME:?Define SPRING_DATASOURCE_USERNAME en .env}
-      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Define SPRING_DATASOURCE_PASSWORD en .env}
+      POSTGRES_USER_FILE: /run/secrets/postgres_usuario
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_clave
+    secrets:
+      - postgres_usuario
+      - postgres_clave
     ports:
-      - "${TRAZALAB_DB_PORT:-5433}:5432"
+      - "127.0.0.1:${TRAZALAB_DB_PORT:-5433}:5432"
     volumes:
       - trazalab_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$(cat \"$$POSTGRES_USER_FILE\")\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 3s
       retries: 10
 
 volumes:
   trazalab_postgres_data:
+
+secrets:
+  postgres_usuario:
+    file: "${LOCALAPPDATA:?Define la ruta de configuración local}/TrazaLab/db/spring.datasource.username"
+  postgres_clave:
+    file: "${LOCALAPPDATA:?Define la ruta de configuración local}/TrazaLab/db/spring.datasource.password"

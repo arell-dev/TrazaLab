@@ -81,7 +81,15 @@ trap limpiar EXIT
 
 # Evita agotar la RAM del nodo cuando /run comparte memoria con K3s.
 ulimit -f 65536
-timeout 180s kubectl exec deployment/trazalab-postgres -- sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --serializable-deferrable' > "$directorio/respaldado.dump"
+timeout 180s kubectl exec deployment/trazalab-postgres -- sh -ec '
+  usuario=${POSTGRES_USER:-}
+  base=${POSTGRES_DB:-}
+  if [ -n "${POSTGRES_USER_FILE:-}" ]; then usuario=$(cat "$POSTGRES_USER_FILE"); fi
+  if [ -n "${POSTGRES_DB_FILE:-}" ]; then base=$(cat "$POSTGRES_DB_FILE"); fi
+  test -n "$usuario"
+  test -n "$base"
+  exec pg_dump -U "$usuario" -d "$base" --format=custom --serializable-deferrable
+' > "$directorio/respaldado.dump"
 test -s "$directorio/respaldado.dump"
 hash=$(sha256sum "$directorio/respaldado.dump" | cut -d ' ' -f 1)
 [[ "$hash" =~ ^[a-f0-9]{64}$ ]]

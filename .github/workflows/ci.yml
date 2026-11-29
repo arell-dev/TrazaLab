@@ -219,16 +219,26 @@ jobs:
           red="trazalab-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           base="${red}-db"
           aplicacion="${red}-app"
+          secretos=$(mktemp -d)
           limpiar() {
             docker logs "$aplicacion" 2>/dev/null || true
             docker rm -f "$aplicacion" "$base" >/dev/null 2>&1 || true
             docker network rm "$red" >/dev/null 2>&1 || true
+            rm -rf -- "$secretos"
           }
           trap limpiar EXIT
+          mkdir "$secretos/db"
+          printf '%s' "jdbc:postgresql://${base}:5432/trazalab" > "$secretos/db/spring.datasource.url"
+          printf '%s' trazalab > "$secretos/db/spring.datasource.username"
+          openssl rand -hex 24 | tr -d '\n' > "$secretos/db/spring.datasource.password"
+          chmod 0444 "$secretos/db"/spring.datasource.*
           docker network create "$red" >/dev/null
           docker run -d --name "$base" --network "$red" \
-            -e POSTGRES_DB=trazalab -e POSTGRES_USER=trazalab \
-            -e POSTGRES_PASSWORD=prueba-ci postgres:16 >/dev/null
+            --mount "type=bind,src=$secretos/db,target=/run/secrets/trazalab-db,readonly" \
+            -e POSTGRES_DB=trazalab \
+            -e POSTGRES_USER_FILE=/run/secrets/trazalab-db/spring.datasource.username \
+            -e POSTGRES_PASSWORD_FILE=/run/secrets/trazalab-db/spring.datasource.password \
+            postgres:16 >/dev/null
           for intento in {1..60}; do
             if docker exec "$base" pg_isready -U trazalab -d trazalab; then
               break
@@ -240,9 +250,8 @@ jobs:
           done
           docker run -d --name "$aplicacion" --network "$red" \
             -p 127.0.0.1:18080:8080 \
-            -e "SPRING_DATASOURCE_URL=jdbc:postgresql://${base}:5432/trazalab" \
-            -e SPRING_DATASOURCE_USERNAME=trazalab \
-            -e SPRING_DATASOURCE_PASSWORD=prueba-ci trazalab:ci >/dev/null
+            --mount "type=bind,src=$secretos/db,target=/run/secrets/trazalab-db,readonly" \
+            -e SPRING_CONFIG_IMPORT=configtree:/run/secrets/trazalab-db/ trazalab:ci >/dev/null
           for intento in {1..90}; do
             if curl --fail --silent http://127.0.0.1:18080/db-health >/dev/null; then
               break

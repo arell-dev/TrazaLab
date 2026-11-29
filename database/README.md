@@ -4,11 +4,18 @@ Esta guía muestra cómo iniciar la base definida en el [`compose.yaml`](../comp
 
 ## Iniciar PostgreSQL
 
-Comprueba que `.env` tenga credenciales locales válidas. Luego, en la raíz de TrazaLab, ejecuta:
+Desde la raíz de TrazaLab, ejecuta estos comandos en PowerShell. Si tu volumen ya existe, indica el usuario PostgreSQL con el que se creó y escribe su contraseña vigente al preparar los archivos. El usuario predeterminado es `trazalab_app`.
 
 ```powershell
-docker compose --env-file .env up -d
+.\database\nuevo-secretos.ps1
+$env:COMPOSE_DISABLE_ENV_FILE = 'true'
+docker compose up -d postgres
+.\database\run.ps1
 ```
+
+El script protege `%LOCALAPPDATA%\TrazaLab\db` y `%LOCALAPPDATA%\TrazaLab\jwt` con permisos de Windows para el usuario actual. Spring lee `spring.datasource.url`, `spring.datasource.username` y `spring.datasource.password` con `configtree:`. La clave de firma RSA PKCS#8 se genera en `jwt\private.pem`, con PowerShell 7 o con OpenSSL en Windows PowerShell. El archivo `trazalab.security.jwt.private-key` contiene la ruta de esa clave. Si ya configuraste estos archivos, el script los conserva.
+
+Para usar otro puerto en una instalación nueva, añade `-Puerto <puerto>` al primer comando y establece `TRAZALAB_DB_PORT` en la sesión de PowerShell antes de iniciar Compose. Mantén el navegador en `http://localhost:8080` para que WebAuthn use el origen y el RP ID locales configurados.
 
 Comprueba que el contenedor esté activo:
 
@@ -16,7 +23,7 @@ Comprueba que el contenedor esté activo:
 docker ps --filter "name=trazalab-postgres"
 ```
 
-El contenedor publica PostgreSQL en el puerto `5433` del equipo y se llama `trazalab-postgres`.
+El contenedor se llama `trazalab-postgres` y publica PostgreSQL en `127.0.0.1:5433`.
 
 ## Entrar a la consola interactiva de PostgreSQL
 
@@ -77,8 +84,8 @@ docker exec trazalab-postgres psql -U trazalab_app -d trazalab -c "SELECT incide
 ## Si no conecta
 
 - Confirma que Docker Desktop esté iniciado y que `docker ps --filter "name=trazalab-postgres"` muestre el contenedor.
-- `POSTGRES_USER` y `POSTGRES_PASSWORD` solo inicializan el rol cuando se crea el volumen por primera vez. Cambiar `.env` por sí solo no actualiza la contraseña de una base ya inicializada.
-- Para cambiar la contraseña sin borrar los datos, inicia el contenedor, abre `psql` como arriba y ejecuta `\password trazalab_app`. Escribe la nueva clave cuando `psql` la solicite; después actualiza `SPRING_DATASOURCE_PASSWORD` en `.env` para que coincida.
+- `POSTGRES_USER_FILE` y `POSTGRES_PASSWORD_FILE` inicializan el rol cuando se crea el volumen por primera vez. Al migrar desde un archivo de configuración anterior, conserva el usuario, la contraseña, el proyecto Compose y el volumen `trazalab_postgres_data`.
+- Para rotar la contraseña, ejecuta `\password trazalab_app` en `psql`. Después actualiza el archivo protegido `spring.datasource.password` con el nuevo valor en UTF-8 sin BOM, y reinicia TrazaLab para que renueve sus conexiones. El contenedor de PostgreSQL usa el mismo archivo.
 - No elimines el volumen si necesitas conservar los registros existentes.
 - Las migraciones Flyway de `src/main/resources/db/migration` son la fuente ejecutable del esquema. El archivo `01_trazalab_schema.sql` conserva el esquema inicial como referencia; Docker ya no lo ejecuta al crear el volumen.
 

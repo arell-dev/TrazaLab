@@ -23,26 +23,28 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
+        fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: caddy
           image: caddy@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
-          args:
-            - caddy
-            - run
-            - --config
-            - /etc/caddy/Caddyfile
-            - --adapter
-            - caddyfile
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              TRAZALAB_ORIGEN_TOKEN=$(cat /run/secrets/trazalab-origen/token)
+              test -n "$TRAZALAB_ORIGEN_TOKEN"
+              export TRAZALAB_ORIGEN_TOKEN
+              exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
           env:
             - name: TRAZALAB_ORIGEN
               value: origen.invalid
-            - name: TRAZALAB_ORIGEN_TOKEN
+            - name: TRAZALAB_HOST_PUBLICO
               valueFrom:
-                secretKeyRef:
-                  name: trazalab-origen-token
-                  key: token
+                configMapKeyRef:
+                  name: trazalab-config
+                  key: trazalab.public-host
             - name: XDG_DATA_HOME
               value: /almacen/data
             - name: XDG_CONFIG_HOME
@@ -75,6 +77,9 @@ spec:
             - name: configuracion
               mountPath: /etc/caddy
               readOnly: true
+            - name: origen-token
+              mountPath: /run/secrets/trazalab-origen
+              readOnly: true
             - name: certificados
               mountPath: /almacen
             - name: temporales
@@ -83,6 +88,13 @@ spec:
         - name: configuracion
           configMap:
             name: trazalab-caddy-configuracion
+        - name: origen-token
+          secret:
+            secretName: trazalab-origen-token
+            defaultMode: 0440
+            items:
+              - key: token
+                path: token
         - name: certificados
           hostPath:
             path: /var/lib/trazalab-data/caddy

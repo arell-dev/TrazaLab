@@ -24,6 +24,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
+        fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -42,21 +43,12 @@ spec:
               containerPort: 8080
               protocol: TCP
           env:
-            - name: SPRING_DATASOURCE_URL
-              valueFrom:
-                secretKeyRef:
-                  name: trazalab-database
-                  key: SPRING_DATASOURCE_URL
-            - name: SPRING_DATASOURCE_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: trazalab-database
-                  key: SPRING_DATASOURCE_USERNAME
-            - name: SPRING_DATASOURCE_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: trazalab-database
-                  key: SPRING_DATASOURCE_PASSWORD
+            - name: SPRING_CONFIG_IMPORT
+              value: configtree:/run/secrets/trazalab-db/,configtree:/run/config/trazalab/
+            - name: SPRING_PROFILES_ACTIVE
+              value: production
+            - name: SERVER_SERVLET_SESSION_COOKIE_SECURE
+              value: "true"
             - name: TRAZALAB_ACTIVIDAD_HABILITADA
               value: "true"
             - name: TRAZALAB_ACTIVIDAD_CANAL_HABILITADO
@@ -66,6 +58,18 @@ spec:
           volumeMounts:
             - name: control-apagado
               mountPath: /run/trazalab-control
+            - name: base-configuracion
+              mountPath: /run/secrets/trazalab-db
+              readOnly: true
+            - name: seguridad-configuracion
+              mountPath: /run/config/trazalab
+              readOnly: true
+            - name: jwt-privada
+              mountPath: /run/secrets/trazalab-jwt
+              readOnly: true
+            - name: jwt-publicas
+              mountPath: /run/config/trazalab-jwt-publicas
+              readOnly: true
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -97,3 +101,37 @@ spec:
           hostPath:
             path: /run/trazalab-control
             type: Directory
+        - name: base-configuracion
+          secret:
+            secretName: trazalab-database
+            defaultMode: 0440
+            items:
+              - key: SPRING_DATASOURCE_URL
+                path: spring.datasource.url
+              - key: SPRING_DATASOURCE_USERNAME
+                path: spring.datasource.username
+              - key: SPRING_DATASOURCE_PASSWORD
+                path: spring.datasource.password
+        - name: seguridad-configuracion
+          configMap:
+            name: trazalab-config
+            items:
+              - key: trazalab.security.webauthn.origin
+                path: trazalab.security.webauthn.origin
+              - key: trazalab.security.webauthn.rp-id
+                path: trazalab.security.webauthn.rp-id
+              - key: trazalab.security.jwt.private-key
+                path: trazalab.security.jwt.private-key
+              - key: trazalab.security.jwt.trusted-keys
+                path: trazalab.security.jwt.trusted-keys
+        - name: jwt-privada
+          secret:
+            secretName: trazalab-jwt
+            defaultMode: 0440
+            items:
+              - key: private.pem
+                path: private.pem
+        - name: jwt-publicas
+          configMap:
+            name: trazalab-jwt-publicas
+            optional: true

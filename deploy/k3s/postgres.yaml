@@ -57,21 +57,12 @@ spec:
           env:
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
-            - name: POSTGRES_DB
-              valueFrom:
-                secretKeyRef:
-                  name: trazalab-postgres-inicializacion
-                  key: POSTGRES_DB
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  name: trazalab-postgres-inicializacion
-                  key: POSTGRES_USER
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: trazalab-postgres-inicializacion
-                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB_FILE
+              value: /run/secrets/postgres/POSTGRES_DB
+            - name: POSTGRES_USER_FILE
+              value: /run/secrets/postgres/POSTGRES_USER
+            - name: POSTGRES_PASSWORD_FILE
+              value: /run/secrets/postgres/POSTGRES_PASSWORD
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -80,12 +71,15 @@ spec:
           volumeMounts:
             - name: datos
               mountPath: /var/lib/postgresql/data
+            - name: inicializacion
+              mountPath: /run/secrets/postgres
+              readOnly: true
           startupProbe:
             exec:
               command:
                 - /bin/sh
                 - -c
-                - 'pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+                - 'pg_isready -h 127.0.0.1 -U "$(cat "$POSTGRES_USER_FILE")" -d "$(cat "$POSTGRES_DB_FILE")"'
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 30
@@ -94,7 +88,7 @@ spec:
               command:
                 - /bin/sh
                 - -c
-                - 'pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+                - 'pg_isready -h 127.0.0.1 -U "$(cat "$POSTGRES_USER_FILE")" -d "$(cat "$POSTGRES_DB_FILE")"'
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
@@ -103,7 +97,7 @@ spec:
               command:
                 - /bin/sh
                 - -c
-                - 'pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+                - 'pg_isready -h 127.0.0.1 -U "$(cat "$POSTGRES_USER_FILE")" -d "$(cat "$POSTGRES_DB_FILE")"'
             periodSeconds: 30
             timeoutSeconds: 5
             failureThreshold: 3
@@ -111,3 +105,14 @@ spec:
         - name: datos
           persistentVolumeClaim:
             claimName: trazalab-postgres
+        - name: inicializacion
+          secret:
+            secretName: trazalab-postgres-inicializacion
+            defaultMode: 0444
+            items:
+              - key: POSTGRES_DB
+                path: POSTGRES_DB
+              - key: POSTGRES_USER
+                path: POSTGRES_USER
+              - key: POSTGRES_PASSWORD
+                path: POSTGRES_PASSWORD

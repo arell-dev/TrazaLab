@@ -10,6 +10,11 @@
   handle @cloudfront {
     reverse_proxy trazalab.default.svc.cluster.local:8080 {
       header_up -X-TrazaLab-Origin
+      header_up -Forwarded
+      header_up -X-Forwarded-Prefix
+      header_up X-Forwarded-Host {$TRAZALAB_HOST_PUBLICO}
+      header_up X-Forwarded-Proto https
+      header_up X-Forwarded-Port 443
     }
   }
 

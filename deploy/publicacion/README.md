@@ -17,6 +17,8 @@ No crees la GitHub Release manualmente. La etiqueta dispara release.yml; primero
 
 Las versiones deben seguir vX.Y.Z, sin ceros iniciales. Se busca el primer componente distinto respecto de la última Release: debe ser mayor; los componentes superiores se conservan y los inferiores se reinician a cero. Se permiten saltos en el componente elegido, por ejemplo `v0.0.1` a `v0.0.11`, luego `v0.0.12`, o `v0.0.1` a `v0.1.0`. La primera publicación sigue siendo `v0.0.1`. El workflow valida la etiqueta contra la última GitHub Release estable y el commit debe pertenecer a main.
 
+Antes de etiquetar por primera vez la versión con WebAuthn, completa el ensayo de migración y restauración con PostgreSQL, enrola una cuenta administradora y una operativa y prueba el acceso por el origen HTTPS de ensayo. Prepara los [Secrets y la configuración de K3s](../README.md#configuración-de-seguridad-de-k3s) y los [controles del proxy](../k3s/caddy/README.md). Instala primero en EC2 el helper de respaldo actualizado, compatible con ambos modos de inicialización PostgreSQL. Aplica y valida los manifiestos en una ventana coordinada y actualiza la huella aprobada solo después de revisar los cambios. El flujo SSM cambia la imagen y exige que la huella local coincida con la de la etiqueta. Conserva la copia anterior a la migración y recuerda que restaurar la imagen anterior deja las migraciones aplicadas.
+
 ## Si ocurre un error
 
 - Revisa el job, el paso, el resumen del run y, si se envió, el CommandId y la salida de SSM. Un run fallido de GitHub no demuestra por sí solo que el despliegue en AWS haya fallado: puede fallar un paso posterior.
