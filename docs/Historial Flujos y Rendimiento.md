@@ -99,7 +99,7 @@ La referencia a `TRAZALAB_DEMO_TECH_EMAIL` en el hallazgo anterior describe la c
 
 ### Estado actual
 
-- `/reportes` ofrece descargas CSV, Excel y PDF. Las tres aplican los filtros del periodo, equipo y tipo seleccionados.
+- `/reportes` ofrece descargas CSV, Excel y PDF. Las tres aplican los filtros del periodo, equipo y categoría general.
 - `/incidencias` no ofrece controles de descarga ni rutas `/incidencias/exportar/...`.
 - `ExportadorReporteFallasExcel` usa `SXSSFWorkbook` y cierra el libro para liberar sus recursos temporales.
 - La dependencia Apache POI permanece porque el XLSX forma parte del reporte.

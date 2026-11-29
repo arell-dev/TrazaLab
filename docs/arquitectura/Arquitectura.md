@@ -26,13 +26,13 @@ Navegador
   → PostgreSQL
 ```
 
-`IncidenciaForm` recibe el código QR, la descripción y una clasificación obligatoria del síntoma, agrupada por categoría. La opción «Otros / Otro» exige un detalle personalizado de hasta 160 caracteres. El controlador obtiene la identidad del principal autenticado y construye `IncidenciaSolicitudDto`. `RegistroIncidencia` valida el rol reportante, resuelve el QR y guarda el reporte con su clasificación reportada y el diagnóstico pendiente. Esa clasificación no sustituye el diagnóstico técnico, que confirma la causa y, cuando corresponde, guarda una falla del catálogo con evidencia, responsable y fecha.
+`IncidenciaForm` recibe el código QR, la descripción y una clasificación obligatoria del síntoma, agrupada por categoría. La opción «Otros / Otro» exige un detalle personalizado de hasta 160 caracteres. `RegistroIncidencia` resuelve al reportante desde la identidad autenticada, verifica el permiso, resuelve el QR y guarda el reporte con su clasificación y el diagnóstico pendiente. El diagnóstico técnico confirma la causa y, cuando corresponde, guarda una falla del catálogo con evidencia, responsable y fecha.
 
 Antes de avanzar desde el primer paso, la interfaz consulta `GET /api/computadoras/historial?codigoQr=...`. `ComputadoraApiController` delega en el servicio de aplicación y el servicio JPA devuelve una ficha breve del equipo junto con las cinco incidencias más recientes, ordenadas por fecha e identificador descendente. La respuesta usa DTO de lista estable y no incluye el nombre del reportante. Un QR vacío devuelve 400 y uno inexistente devuelve 404 mediante `ProblemDetail`.
 
 La consulta web muestra incidencias por páginas de hasta 25 registros; el servicio mantiene su límite máximo de 100. La pantalla de incidencias no ofrece exportaciones. Los archivos CSV, XLSX y PDF se generan únicamente desde Reportes y respetan los filtros activos.
 
-Las cuentas y las recurrencias se presentan en páginas de 20 registros. Los indicadores y la distribución de Reportes se calculan sobre todas las recurrencias que cumplen los filtros; las descargas incluyen el conjunto completo. Las mediciones locales y sus límites se describen en el [historial de flujos y rendimiento](../Historial%20Flujos%20y%20Rendimiento.md).
+Las recurrencias se presentan en páginas de 20 registros. Los indicadores y la distribución de Reportes se calculan sobre todas las recurrencias que cumplen los filtros. Las descargas incluyen el conjunto completo. Las mediciones locales y sus límites se describen en el [historial de flujos y rendimiento](../Historial%20Flujos%20y%20Rendimiento.md).
 
 `IncidenciaService` registra los eventos mediante `LoggingAplicacion`. `Slf4jLoggingAplicacion` escribe `APP_EVENT` con SLF4J y Logback; no registra descripciones, nombres ni correos.
 
@@ -64,7 +64,7 @@ templates/
 ├── incidencias/            Consulta y formulario de incidencias
 ├── mantenimientos/         Registro de intervenciones y componentes
 ├── reportes/               Filtros y resultados de recurrencias
-└── usuarios/               Acceso y gestión de cuentas
+└── usuarios/               Acceso, verificación y seguridad personal
 static/
 ├── css/                    colores.css (tokens y Bootstrap) y componentes.css
 └── js/                     Interacciones pequeñas de la interfaz
@@ -74,13 +74,17 @@ static/
 
 | Módulo | Responsabilidad | Estado actual |
 |---|---|---|
-| `usuarios` | Sesión, autenticación y consulta de roles | Cuentas administradas directamente en PostgreSQL |
+| `usuarios` | Contraseña, WebAuthn, sesión, JWT y permisos | Administración de cuentas directa en PostgreSQL y gestión de llaves y sesiones propias en la web |
 | `trazabilidad` | Disponibilidad, QR, incidencias, historial, fallas y mantenimientos | Flujos web y API en el código |
 | `reportes` | Consulta y exportación de recurrencias | CSV, XLSX y PDF para fallas clasificadas |
 | `app`, `config`, `exception`, `logging` | Arranque, reloj, errores y eventos transversales | Implementación compartida |
 | Integración con agente | Recibir información de una aplicación independiente | Diseñado; contrato pendiente |
 
-Spring Security autentica el login mediante `UsuarioDetailsService`, que consulta cuentas activas y su hash BCrypt en PostgreSQL. Las rutas se autorizan por el rol asociado a la cuenta. Las rutas web de administración de cuentas están deshabilitadas. Las cuentas se crean y mantienen en PostgreSQL. Las acciones web se atribuyen al principal autenticado. La carga opcional de equipos de ejemplo está desactivada por defecto.
+## Autenticación y autorización
+
+La cadena web de Spring Security verifica BCrypt con la tabla `usuario`. Las cuentas sin llave ingresan y pueden registrar una desde Seguridad. Cuando la cuenta tiene llave, los navegadores desconocidos reciben una sesión provisional y deben completar WebAuthn, que comprueba el origen, el RP ID, el desafío y la credencial. Spring Session JDBC mantiene la sesión web en PostgreSQL. Las rutas de consulta del mismo origen y los formularios usan esa sesión.
+
+La cadena Resource Server de `/api/v1` usa Nimbus para verificar JWT RS256 y valida la sesión asociada y el rol vigente en PostgreSQL. Ambas cadenas autorizan según la matriz de permisos del módulo `usuarios`. Los servicios técnicos verifican las acciones y resuelven la identidad responsable para persistir la autoría. [Seguridad y límites](../Seguridad%20y%20Limites.md)
 
 ## Persistencia y ejecución
 
@@ -89,14 +93,16 @@ Spring Security autentica el login mediante `UsuarioDetailsService`, que consult
 - Hibernate valida las entidades contra el esquema con `spring.jpa.hibernate.ddl-auto=validate`; no crea ni actualiza tablas.
 - Flyway aplica migraciones SQL inmutables desde `src/main/resources/db/migration`.
 - `spring.jpa.open-in-view=false` evita mantener sesiones JPA abiertas al renderizar vistas.
-- Las credenciales locales se cargan desde `.env`, excluido de Git.
+- Spring Boot carga las credenciales de PostgreSQL con `configtree:` desde archivos externos protegidos en Windows o un Secret montado en solo lectura en K3s. La clave privada JWT usa un Secret separado.
 - La línea base de un volumen preexistente se registra solo después de validar el esquema y generar un respaldo. No se activa `baseline-on-migrate` de forma general.
 - La propiedad `trazalab.seed.enabled` queda en `false` por defecto. No se elimina ni reinicializa el volumen local.
 - V9 conserva la clasificación reportada por separado de la falla técnica. V10 incorpora el archivo de incidencias y conserva los vínculos históricos entre correctivos e incidencias. Las fallas heredadas quedan por verificar. Reportes y exportación calculan recurrencias con fallas confirmadas.
 - V11 amplía las categorías y los tipos de síntoma, conserva el detalle de «Otro» y exige clasificación en incidencias nuevas. Las incidencias históricas sin clasificación se preservan.
+- V12 incorpora las sesiones JDBC, el registro de sesiones autenticadas, los desafíos y las credenciales WebAuthn, los códigos de activación y el límite de intentos. PostgreSQL incrementa la versión de seguridad de la cuenta al cambiar sus datos de acceso, rol o estado.
+- V13 distingue la sesión completa de la verificación reciente y conserva los hashes de los identificadores de navegadores reconocidos con su caducidad y versión de seguridad.
 - Un mantenimiento correctivo requiere una falla confirmada de una incidencia del mismo equipo. Guardar un mantenimiento vinculado actualiza en una transacción el historial, los componentes y el estado de la incidencia.
 
-Las entidades principales se guardan con Spring Data JPA. `MantenimientoService` coordina la transacción y `AsignacionComponenteRepository` usa `JdbcTemplate` para el historial temporal de asignaciones y la relación de acciones de componentes. `ReporteRepository` usa una consulta SQL agrupada y parametrizada para contar fallas y filtrar periodo, equipo y tipo.
+Las entidades principales se guardan con Spring Data JPA. `MantenimientoService` coordina la transacción y `AsignacionComponenteRepository` usa `JdbcTemplate` para el historial temporal de asignaciones y la relación de acciones de componentes. `ReporteRepository` usa una consulta SQL agrupada y parametrizada para contar fallas y filtrar periodo, equipo y categoría general.
 
 `HealthController` expone `/health` para comprobar la respuesta de la aplicación, `/db-health` para consultar PostgreSQL y `/api/health` como comprobación conjunta. Los registros de arranque, actividad, errores y chequeos se distribuyen según `logback-spring.xml`; los comandos y rutas se describen en el [README](../../README.md#verificaciones-y-logs).
 
@@ -107,9 +113,9 @@ Para el arranque local y la guía de base de datos, consulta [`README.md`](../..
 | Elemento | Correspondencia | Estado |
 |---|---|---|
 | RF-05 | Formulario Thymeleaf → `IncidenciaController` → servicios → JPA → PostgreSQL | Parcial como requisito integral: login implementado y reportante tomado de la sesión; la validación del flujo integral en piloto está pendiente |
-| RNF-02 | `/usuarios/login` → `UsuarioDetailsService` → `UsuarioRepository` → PostgreSQL | Login y autorización por rol implementados; las cuentas de acceso deben estar en la base de datos recuperada |
-| RF-03 | `/mantenimientos` → `MantenimientoController` → `MantenimientoService` → JPA e historial de componentes | Intervenciones y acciones implementadas; se atribuyen a la cuenta autenticada con rol técnico |
-| RF-06 | `/reportes` → `ReporteController` → `ReporteService` y `ExcelExporter` → PostgreSQL y CSV/XLSX/PDF | Filtros por periodo, QR y tipo. Una recurrencia requiere dos fallas confirmadas del mismo tipo por equipo. |
+| RNF-02 | `/usuarios/login` → BCrypt → WebAuthn → Spring Session JDBC y `/api/v1` → RS256 → sesión activa y rol | Las cuentas viven en PostgreSQL. El acceso a rutas y servicios depende del rol vigente. |
+| RF-03 | `/mantenimientos` → `MantenimientoController` → `MantenimientoService` → JPA e historial de componentes | Las acciones se atribuyen a la cuenta autenticada de Administrador, Técnico de Soporte o Técnico de Laboratorio. |
+| RF-06 | `/reportes` → `ReporteController` → `ReporteService` y `ExcelExporter` → PostgreSQL y CSV/XLSX/PDF | Filtros por periodo, QR y categoría general. Una recurrencia requiere dos fallas confirmadas del mismo tipo por equipo. |
 | RF-01 / RF-02 | `/api/computadoras/historial?codigoQr=...` → servicio de aplicación → repositorio JPA | Ficha del equipo y cinco incidencias recientes visibles en el registro; cronología web de eventos técnicos implementada; validación integral en piloto pendiente |
 | EXT-01 | `/reportes/exportar/{formato}` → `ReporteController` y exportadores CSV/XLSX/PDF | Descargas de recurrencias implementadas; el listado de incidencias no expone exportación |
 | Suite | Pruebas unitarias y de integración con MockMvc y PostgreSQL Testcontainers | Los informes locales del 19/11/2026 registran 64 pruebas aprobadas sin fallos, errores ni omisiones; no acreditan un piloto |

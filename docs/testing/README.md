@@ -155,6 +155,8 @@ Usa un entorno de Postman privado sin sincronización para los valores sensibles
 
 `MigracionSeguridadIntegracionTest` pasó con PostgreSQL 16.15. La prueba aplica Flyway hasta V11, crea una cuenta técnica con BCrypt y registra una incidencia y un mantenimiento. Luego aplica las migraciones restantes y verifica que se conserven el hash, el rol y los vínculos, y que una sesión se invalide tras modificar contraseña, rol o estado directamente por SQL.
 
+El 03/11/2026 se ejecutaron dos pruebas de `RegistroIncidenciaJpaTest` con PostgreSQL temporal: 2 aprobadas, sin fallos, errores ni omisiones. Los informes originales se conservan en `APFinal - Proyecto Final/evidencias/Pruebas de Funcionalidad` fuera de este repositorio. El resultado corresponde a aquella versión.
+
 El ensayo aislado de PostgreSQL 16 respaldó una base V11 con datos sintéticos, cambió el arranque a archivos `_FILE` conservando el volumen y restauró el respaldo. Flyway aplicó V12 sobre la restauración y las doce migraciones sobre una base vacía. Se cotejaron los cinco roles, los hashes BCrypt y los vínculos históricos. [Guía operativa](../../deploy/README.md)
 
 El runner de laboratorio comprobó el arranque en red Docker interna, los montajes de secretos de solo lectura, `/api/health` y Flyway V12. Cargó 20 equipos, 60 incidencias, 60 fallas, 60 mantenimientos y 20 componentes con sus asignaciones. La medición autenticada requiere actualizar el cliente del ensayo para completar WebAuthn. [Ensayo de carga aislado](../../deploy/laboratorio/pruebas-carga/README.md)
