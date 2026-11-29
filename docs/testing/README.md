@@ -157,6 +157,8 @@ Usa un entorno de Postman privado sin sincronización para los valores sensibles
 
 El 03/11/2026 se ejecutaron dos pruebas de `RegistroIncidenciaJpaTest` con PostgreSQL temporal: 2 aprobadas, sin fallos, errores ni omisiones. Los informes originales se conservan en `APFinal - Proyecto Final/evidencias/Pruebas de Funcionalidad` fuera de este repositorio. El resultado corresponde a aquella versión.
 
+El 29/11/2026, `.\mvnw.cmd --batch-mode clean verify` ejecutó 99 pruebas con PostgreSQL 16.15 mediante Testcontainers: 99 aprobadas, sin fallos, errores ni omisiones. Flyway aplicó las migraciones V1 a V13 en una base vacía.
+
 El ensayo aislado de PostgreSQL 16 respaldó una base V11 con datos sintéticos, cambió el arranque a archivos `_FILE` conservando el volumen y restauró el respaldo. Flyway aplicó V12 sobre la restauración y las doce migraciones sobre una base vacía. Se cotejaron los cinco roles, los hashes BCrypt y los vínculos históricos. [Guía operativa](../../deploy/README.md)
 
 El runner de laboratorio comprobó el arranque en red Docker interna, los montajes de secretos de solo lectura, `/api/health` y Flyway V12. Cargó 20 equipos, 60 incidencias, 60 fallas, 60 mantenimientos y 20 componentes con sus asignaciones. La medición autenticada requiere actualizar el cliente del ensayo para completar WebAuthn. [Ensayo de carga aislado](../../deploy/laboratorio/pruebas-carga/README.md)
