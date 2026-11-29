@@ -22,6 +22,7 @@ public interface ComputadoraRepository extends JpaRepository<Computadora, Intege
             FROM Computadora computadora
             JOIN computadora.ubicacion ubicacion
             WHERE LOWER(ubicacion.sede.nombre) = LOWER(:sede)
+                AND (:ubicacionId IS NULL OR ubicacion.id = :ubicacionId)
                 AND (
                     LOCATE(LOWER(:texto), LOWER(computadora.codigoQr)) > 0
                     OR LOCATE(LOWER(:texto), LOWER(computadora.numeroSerie)) > 0
@@ -33,7 +34,7 @@ public interface ComputadoraRepository extends JpaRepository<Computadora, Intege
             ORDER BY CASE WHEN LOWER(computadora.codigoQr) = LOWER(:texto) THEN 0 ELSE 1 END,
                 computadora.codigoQr, computadora.id
             """)
-    List<Computadora> buscarParaSeleccion(@Param("sede") String sede, @Param("texto") String texto, Pageable pageable);
+    List<Computadora> buscarParaSeleccion(@Param("sede") String sede, @Param("texto") String texto, @Param("ubicacionId") Integer ubicacionId, Pageable pageable);
 
     @EntityGraph(attributePaths = {"ubicacion", "ubicacion.sede"})
     @Query("""

@@ -43,6 +43,7 @@ public class InformeTecnicoRepository {
             JOIN categoria_falla cf ON cf.categoria_falla_id = tf.categoria_falla_id
             WHERE f.estado_verificacion = 'CONFIRMADA'
               AND f.fecha_registro >= :inicio AND f.fecha_registro < :fin
+              AND (CAST(:categoria AS INTEGER) IS NULL OR cf.categoria_falla_id = :categoria)
               AND (CAST(:tipo AS INTEGER) IS NULL OR tf.tipo_falla_id = :tipo)
             """ + FILTRO_EQUIPO;
     private static final String SIN_CORRECTIVO = """
@@ -98,24 +99,34 @@ public class InformeTecnicoRepository {
     }
 
     public List<FallasCategoria> fallasPorCategoria(LocalDate desde, LocalDate hasta, String codigoQr, Integer tipoFallaId) {
+        return fallasPorCategoria(desde, hasta, codigoQr, null, tipoFallaId);
+    }
+
+    public List<FallasCategoria> fallasPorCategoria(LocalDate desde, LocalDate hasta, String codigoQr, Integer categoriaFallaId, Integer tipoFallaId) {
         String sql = """
                 SELECT cf.nombre AS categoria, COUNT(*) AS cantidad,
                 """ + "COUNT(*) FILTER (WHERE " + SIN_CORRECTIVO + ") AS sin_correctivo\n"
                 + FALLAS_PERIODO + "GROUP BY cf.nombre ORDER BY cantidad DESC, cf.nombre";
-        return consultaPeriodo(sql, desde, hasta, codigoQr).param("tipo", tipoFallaId, Types.INTEGER)
+        return consultaPeriodo(sql, desde, hasta, codigoQr).param("categoria", categoriaFallaId, Types.INTEGER)
+                .param("tipo", tipoFallaId, Types.INTEGER)
                 .query((fila, numero) -> new FallasCategoria(
                         new Barra(fila.getString("categoria"), fila.getLong("cantidad")), fila.getLong("sin_correctivo")))
                 .list();
     }
 
     public List<FallaPendiente> fallasSinCorrectivo(LocalDate desde, LocalDate hasta, String codigoQr, Integer tipoFallaId, Integer limite) {
+        return fallasSinCorrectivo(desde, hasta, codigoQr, null, tipoFallaId, limite);
+    }
+
+    public List<FallaPendiente> fallasSinCorrectivo(LocalDate desde, LocalDate hasta, String codigoQr, Integer categoriaFallaId, Integer tipoFallaId, Integer limite) {
         String sql = """
                 SELECT f.falla_id, f.incidencia_id, c.codigo_qr, tf.nombre AS tipo, f.fecha_registro
                 """ + FALLAS_PERIODO + " AND " + SIN_CORRECTIVO + """
                 ORDER BY f.fecha_registro DESC, f.falla_id DESC
                 LIMIT CAST(:limite AS INTEGER)
                 """;
-        return consultaPeriodo(sql, desde, hasta, codigoQr).param("tipo", tipoFallaId, Types.INTEGER).param("limite", limite, Types.INTEGER)
+        return consultaPeriodo(sql, desde, hasta, codigoQr).param("categoria", categoriaFallaId, Types.INTEGER)
+                .param("tipo", tipoFallaId, Types.INTEGER).param("limite", limite, Types.INTEGER)
                 .query((fila, numero) -> new FallaPendiente(fila.getInt("falla_id"), fila.getInt("incidencia_id"), fila.getString("codigo_qr"),
                         fila.getString("tipo"), fila.getObject("fecha_registro", LocalDateTime.class)))
                 .list();

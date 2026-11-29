@@ -32,12 +32,17 @@ public class EquipoService {
 
     @Transactional(readOnly = true)
     public List<EquipoSeleccionDto> buscarParaSeleccion(String texto) {
+        return buscarParaSeleccion(texto, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<EquipoSeleccionDto> buscarParaSeleccion(String texto, Integer ubicacionId) {
         String consulta = texto.strip();
         if (consulta.length() < 2) {
             return List.of();
         }
 
-        return computadoras.buscarParaSeleccion(sedeActiva, consulta, PageRequest.of(0, MAXIMO_COINCIDENCIAS)).stream()
+        return computadoras.buscarParaSeleccion(sedeActiva, consulta, ubicacionId, PageRequest.of(0, MAXIMO_COINCIDENCIAS)).stream()
                 .map(equipo -> new EquipoSeleccionDto(
                         equipo.getCodigoQr(),
                         equipo.getModelo(),

@@ -19,6 +19,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DisponibilidadService {
@@ -32,6 +33,18 @@ public class DisponibilidadService {
         this.computadoras = computadoras;
         this.ubicaciones = ubicaciones;
         this.sedeActiva = sedeActiva;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> consultarOpcionesUbicacion() {
+        List<Ubicacion> aulasDisponibles = ubicaciones.findAllBySede_NombreIgnoreCaseOrderByEdificioAscPisoAscNombreAsc(sedeActiva).stream()
+                .filter(ubicacion -> "AULA".equals(ubicacion.getTipo()))
+                .filter(aula -> aula.getEdificio() != null && aula.getPiso() != null)
+                .toList();
+        Map<String, Object> opciones = new HashMap<>();
+        opciones.put("aulasDisponibles", aulasDisponibles);
+        opciones.put("pisosPorTorre", obtenerPisosPorTorre(aulasDisponibles));
+        return opciones;
     }
 
     public Map<String, Object> consultar(Integer ubicacionId, String edificio, Integer piso, String buscar, List<EstadoComputadora> estado, int pagina, boolean consultarResultados) {

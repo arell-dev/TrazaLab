@@ -24,13 +24,13 @@
             </summary>
             <ul class="reportes-exportacion__opciones">
               <li>
-                <a th:attr="data-exportacion=@{/reportes/exportar/pdf}" th:href="@{/reportes/exportar/pdf(desde=${desde}, hasta=${hasta}, codigoQr=${codigoQr}, tipoFallaId=${tipoFallaId})}">Informe completo (PDF)</a>
+                <a th:attr="data-exportacion=@{/reportes/exportar/pdf}" th:href="@{/reportes/exportar/pdf(desde=${desde}, hasta=${hasta}, codigoQr=${codigoQr}, categoriaFallaId=${categoriaFallaId})}">Informe completo (PDF)</a>
               </li>
               <li>
-                <a th:attr="data-exportacion=@{/reportes/exportar/excel}" th:href="@{/reportes/exportar/excel(desde=${desde}, hasta=${hasta}, codigoQr=${codigoQr}, tipoFallaId=${tipoFallaId})}">Recurrencias (Excel)</a>
+                <a th:attr="data-exportacion=@{/reportes/exportar/excel}" th:href="@{/reportes/exportar/excel(desde=${desde}, hasta=${hasta}, codigoQr=${codigoQr}, categoriaFallaId=${categoriaFallaId})}">Recurrencias (Excel)</a>
               </li>
               <li>
-                <a th:attr="data-exportacion=@{/reportes/exportar/csv}" th:href="@{/reportes/exportar/csv(desde=${desde}, hasta=${hasta}, codigoQr=${codigoQr}, tipoFallaId=${tipoFallaId})}">Recurrencias (CSV)</a>
+                <a th:attr="data-exportacion=@{/reportes/exportar/csv}" th:href="@{/reportes/exportar/csv(desde=${desde}, hasta=${hasta}, codigoQr=${codigoQr}, categoriaFallaId=${categoriaFallaId})}">Recurrencias (CSV)</a>
               </li>
             </ul>
           </details>
@@ -52,42 +52,88 @@
               <input id="hasta" name="hasta" type="date" th:value="${hasta}" th:max="${hoy}" aria-describedby="reportes-ayuda-periodo" required>
             </div>
             <div class="reportes-filtros__campo-amplio">
-              <label for="codigoQr">Equipo</label>
-              <div class="reportes-filtros__busqueda">
+              <label id="reportes-etiqueta-equipo" for="codigoQr">Equipo</label>
+              <div class="reportes-filtros__busqueda reportes-equipo__control">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#busqueda'"></use></svg>
                 <input id="codigoQr" name="codigoQr" type="search" th:value="${codigoQr}" maxlength="100" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Código QR exacto">
+                <button class="reportes-equipo__abrir" type="button" data-abrir-equipo hidden aria-haspopup="dialog" aria-controls="reportes-dialogo-equipo" aria-labelledby="reportes-etiqueta-equipo reportes-equipo-seleccionado" aria-describedby="reportes-equipo-ubicacion">
+                  <span class="reportes-equipo__resumen">
+                    <span class="reportes-equipo__ubicacion" id="reportes-equipo-ubicacion" data-ubicacion-equipo hidden></span>
+                    <strong class="reportes-equipo__codigo" id="reportes-equipo-seleccionado" data-equipo-seleccionado>Busca por código QR</strong>
+                  </span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#siguiente'"></use></svg>
+                </button>
+                <button class="reportes-equipo__quitar" type="button" data-quitar-equipo hidden aria-label="Quitar filtro de equipo" title="Quitar filtro de equipo">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+                </button>
               </div>
             </div>
-            <div class="reportes-filtros__campo-amplio">
-              <label id="reportes-etiqueta-tipo" for="tipoFallaId">Tipo de falla</label>
-              <select id="tipoFallaId" name="tipoFallaId" aria-describedby="reportes-ayuda-tipo">
-                <option value="">Todos los tipos</option>
-                <option th:each="tipo : ${tiposFalla}" th:value="${tipo.id()}" th:selected="${tipo.id() == tipoFallaId}"
-                  th:attr="data-categoria=${tipo.categoria()},data-nombre=${tipo.nombre()}" th:text="|${tipo.categoria()} · ${tipo.nombre()}|">Tipo</option>
+            <div>
+              <label for="categoriaFallaId">Categoría de falla</label>
+              <select id="categoriaFallaId" name="categoriaFallaId">
+                <option value="" th:selected="${categoriaFallaId == null}">Todas las categorías</option>
+                <option th:each="categoria : ${categoriasFalla}" th:value="${categoria.id()}" th:selected="${categoria.id() == categoriaFallaId}" th:text="${categoria.nombre()}">Categoría</option>
               </select>
-              <details class="reportes-selector" data-reportes-selector hidden>
-                <summary aria-labelledby="reportes-etiqueta-tipo reportes-tipo-seleccionado" aria-describedby="reportes-ayuda-tipo">
-                  <span id="reportes-tipo-seleccionado" data-tipo-seleccionado>Todos los tipos</span>
-                  <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#siguiente'"></use></svg>
-                </summary>
-                <div class="reportes-selector__panel">
-                  <label class="reportes-solo-lector" for="reportes-buscar-tipo">Buscar tipo o categoría</label>
-                  <div class="reportes-filtros__busqueda">
-                    <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#busqueda'"></use></svg>
-                    <input id="reportes-buscar-tipo" type="search" autocomplete="off" placeholder="Buscar tipo o categoría" data-tipo-busqueda>
-                  </div>
-                  <p class="reportes-vacio" role="status" data-tipo-sin-coincidencias></p>
-                  <div class="reportes-selector__opciones" data-tipo-opciones></div>
-                </div>
-              </details>
             </div>
             <noscript><button class="equipo-accion reportes-exportar" type="submit">Consultar informe</button></noscript>
           </form>
           <div class="reportes-filtros__ayuda">
             <small id="reportes-ayuda-periodo">Hasta 30 días por consulta.</small>
-            <small id="reportes-ayuda-tipo">El tipo filtra fallas y recurrencias.</small>
           </div>
         </section>
+
+        <dialog class="reportes-dialogo" id="reportes-dialogo-equipo" data-reportes-equipo-dialog
+          th:attr="data-busqueda-url=@{/api/computadoras/buscar}" aria-labelledby="reportes-dialogo-equipo-titulo">
+          <div class="reportes-dialogo__contenido">
+            <header class="reportes-dialogo__cabecera">
+              <div>
+                <h2 id="reportes-dialogo-equipo-titulo">Selecciona un equipo</h2>
+                <p>Filtra por ubicación y busca el código QR de la PC.</p>
+              </div>
+              <button class="reportes-dialogo__cerrar" type="button" data-cerrar-equipo aria-label="Cerrar selección de equipo">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+              </button>
+            </header>
+
+            <form class="reportes-dialogo__ubicacion" data-ubicacion-selectores method="get" th:action="@{/reportes}">
+              <div>
+                <label for="edificio">Torre</label>
+                <select id="edificio" name="edificio" class="form-select">
+                  <option value="">Todas las torres</option>
+                  <option th:each="torre : ${pisosPorTorre}" th:value="${torre.key}" th:text="${torre.key}">Torre A</option>
+                </select>
+              </div>
+              <div>
+                <label for="piso">Piso</label>
+                <select id="piso" name="piso" class="form-select">
+                  <option value="">Todos los pisos</option>
+                  <th:block th:each="torre : ${pisosPorTorre}">
+                    <option th:each="numeroPiso : ${torre.value}" th:value="${numeroPiso}" th:attr="data-torre=${torre.key}" th:text="|Piso ${#numbers.formatInteger(numeroPiso, 2)}|">Piso 03</option>
+                  </th:block>
+                </select>
+              </div>
+              <div>
+                <label for="ubicacion-id">Aula</label>
+                <select id="ubicacion-id" name="ubicacionId" class="form-select">
+                  <option value="">Todas las aulas</option>
+                  <option th:each="aula : ${aulasDisponibles}" th:value="${aula.id}"
+                    th:attr="data-torre=${aula.edificio},data-piso=${aula.piso}" th:text="${aula.nombre}">A0301</option>
+                </select>
+              </div>
+            </form>
+
+            <div class="reportes-dialogo__busqueda">
+              <label for="reportes-buscar-equipo">Código de la PC</label>
+              <div class="reportes-filtros__busqueda">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#busqueda'"></use></svg>
+                <input class="form-control" id="reportes-buscar-equipo" type="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
+                  placeholder="Escribe el código QR de la PC" aria-describedby="reportes-estado-busqueda-equipo" data-entrada-equipo>
+              </div>
+              <p class="reportes-dialogo__estado" id="reportes-estado-busqueda-equipo" role="status" data-mensaje-busqueda>Escribe al menos dos caracteres para buscar.</p>
+              <ul class="reportes-dialogo__resultados" aria-label="Equipos encontrados" data-resultados-equipo hidden></ul>
+            </div>
+          </div>
+        </dialog>
 
         <p class="reportes-solo-lector" role="status" data-reportes-estado></p>
         <p class="reportes-aviso reportes-aviso--error" role="alert" data-reportes-error hidden></p>

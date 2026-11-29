@@ -21,16 +21,24 @@ public class ReporteRepository {
     }
 
     public List<FallaRecurrenteDto> consultarRecurrencias(LocalDate desde, LocalDate hasta, String codigoQr, Integer tipoFallaId) {
+        return consultarRecurrencias(desde, hasta, codigoQr, null, tipoFallaId);
+    }
+
+    public List<FallaRecurrenteDto> consultarRecurrencias(LocalDate desde, LocalDate hasta, String codigoQr, Integer categoriaFallaId, Integer tipoFallaId) {
         List<Object> parametros = new ArrayList<>();
-        String sql = consultaAgrupada(desde, hasta, codigoQr, tipoFallaId, parametros);
+        String sql = consultaAgrupada(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId, parametros);
         sql += " ORDER BY frecuencia DESC, codigo_qr, tipo_falla, computadora_id, tipo_falla_id";
 
         return jdbcTemplate.query(sql, this::mapearFalla, parametros.toArray());
     }
 
     public ResumenReporteDto consultarResumen(LocalDate desde, LocalDate hasta, String codigoQr, Integer tipoFallaId) {
+        return consultarResumen(desde, hasta, codigoQr, null, tipoFallaId);
+    }
+
+    public ResumenReporteDto consultarResumen(LocalDate desde, LocalDate hasta, String codigoQr, Integer categoriaFallaId, Integer tipoFallaId) {
         List<Object> parametros = new ArrayList<>();
-        String agrupada = consultaAgrupada(desde, hasta, codigoQr, tipoFallaId, parametros);
+        String agrupada = consultaAgrupada(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId, parametros);
         String resumenSql = "SELECT COUNT(*) AS patrones, COUNT(DISTINCT computadora_id) AS equipos, "
                 + "COALESCE(SUM(frecuencia), 0) AS eventos FROM (" + agrupada + ") recurrencias";
         ResumenReporteDto resumen = jdbcTemplate.queryForObject(resumenSql, (resultado, numeroFila) -> new ResumenReporteDto(
@@ -57,8 +65,12 @@ public class ReporteRepository {
     }
 
     public List<FallaRecurrenteDto> consultarPagina(LocalDate desde, LocalDate hasta, String codigoQr, Integer tipoFallaId, int pagina, int tamano) {
+        return consultarPagina(desde, hasta, codigoQr, null, tipoFallaId, pagina, tamano);
+    }
+
+    public List<FallaRecurrenteDto> consultarPagina(LocalDate desde, LocalDate hasta, String codigoQr, Integer categoriaFallaId, Integer tipoFallaId, int pagina, int tamano) {
         List<Object> parametros = new ArrayList<>();
-        String sql = consultaAgrupada(desde, hasta, codigoQr, tipoFallaId, parametros);
+        String sql = consultaAgrupada(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId, parametros);
         sql += " ORDER BY frecuencia DESC, codigo_qr, tipo_falla, computadora_id, tipo_falla_id LIMIT ? OFFSET ?";
         parametros.add(tamano);
         parametros.add((long) pagina * tamano);
@@ -77,7 +89,7 @@ public class ReporteRepository {
                 resultado.getObject("ultima_identificacion", LocalDateTime.class));
     }
 
-    private String consultaAgrupada(LocalDate desde, LocalDate hasta, String codigoQr, Integer tipoFallaId, List<Object> parametros) {
+    private String consultaAgrupada(LocalDate desde, LocalDate hasta, String codigoQr, Integer categoriaFallaId, Integer tipoFallaId, List<Object> parametros) {
         StringBuilder sql = new StringBuilder("""
                 SELECT c.computadora_id, c.codigo_qr, c.numero_serie,
                        cf.nombre AS categoria_falla, tf.tipo_falla_id, tf.nombre AS tipo_falla,
@@ -95,6 +107,10 @@ public class ReporteRepository {
         if (codigoQr != null && !codigoQr.isBlank()) {
             sql.append(" AND UPPER(c.codigo_qr) = UPPER(?) ");
             parametros.add(codigoQr.trim());
+        }
+        if (categoriaFallaId != null) {
+            sql.append(" AND cf.categoria_falla_id = ? ");
+            parametros.add(categoriaFallaId);
         }
         if (tipoFallaId != null) {
             sql.append(" AND tf.tipo_falla_id = ? ");

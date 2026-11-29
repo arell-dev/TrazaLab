@@ -1,5 +1,5 @@
 <div xmlns:th="http://www.thymeleaf.org" th:fragment="resultados" class="reportes-resultados" data-reportes-resultados
-  th:attr="data-valido=${errorReporte == null},data-pagina=${paginaRecurrencias == null ? 0 : paginaRecurrencias.number},data-desde=${desde},data-hasta=${hasta},data-codigo-qr=${codigoQr},data-tipo-falla-id=${tipoFallaId}">
+  th:attr="data-valido=${errorReporte == null},data-pagina=${paginaRecurrencias == null ? 0 : paginaRecurrencias.number},data-desde=${desde},data-hasta=${hasta},data-codigo-qr=${codigoQr},data-categoria-falla-id=${categoriaFallaId}">
   <p class="reportes-aviso reportes-aviso--error" role="alert" th:if="${errorReporte != null}">
     <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#incidencia'"></use></svg>
     <span th:text="${errorReporte}"></span>
@@ -70,7 +70,7 @@
         <li class="reportes-fila__cabecera" th:each="equipo : ${informe.equiposPrioritarios()}">
           <div>
             <a class="historial-equipo__enlace" th:attr="data-reportes-equipo=${equipo.codigoQr()},aria-label=|Filtrar por ${equipo.codigoQr()}|"
-              th:href="@{/reportes(desde=${desde}, hasta=${hasta}, codigoQr=${equipo.codigoQr()}, tipoFallaId=${tipoFallaId})}" th:text="${equipo.codigoQr()}"></a>
+              th:href="@{/reportes(desde=${desde}, hasta=${hasta}, codigoQr=${equipo.codigoQr()}, categoriaFallaId=${categoriaFallaId})}" th:text="${equipo.codigoQr()}"></a>
             <span class="reportes-detalle" th:text="${equipo.aula()}"></span>
           </div>
           <div>
@@ -113,10 +113,10 @@
 
       <nav th:if="${paginaRecurrencias.totalPages > 1}" aria-label="Páginas de fallas recurrentes" class="reportes-paginacion">
         <a class="reportes-enlace" th:unless="${paginaRecurrencias.first}" data-reportes-pagina
-          th:href="@{/reportes(desde=${desde}, hasta=${hasta}, codigoQr=${codigoQr}, tipoFallaId=${tipoFallaId}, pagina=${paginaRecurrencias.number - 1})}">Anterior</a>
+          th:href="@{/reportes(desde=${desde}, hasta=${hasta}, codigoQr=${codigoQr}, categoriaFallaId=${categoriaFallaId}, pagina=${paginaRecurrencias.number - 1})}">Anterior</a>
         <span aria-current="page" th:text="|Página ${paginaRecurrencias.number + 1} de ${paginaRecurrencias.totalPages}|"></span>
         <a class="reportes-enlace" th:unless="${paginaRecurrencias.last}" data-reportes-pagina
-          th:href="@{/reportes(desde=${desde}, hasta=${hasta}, codigoQr=${codigoQr}, tipoFallaId=${tipoFallaId}, pagina=${paginaRecurrencias.number + 1})}">Siguiente</a>
+          th:href="@{/reportes(desde=${desde}, hasta=${hasta}, codigoQr=${codigoQr}, categoriaFallaId=${categoriaFallaId}, pagina=${paginaRecurrencias.number + 1})}">Siguiente</a>
       </nav>
     </section>
 

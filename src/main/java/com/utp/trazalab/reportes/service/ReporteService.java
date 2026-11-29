@@ -42,47 +42,67 @@ public class ReporteService {
 
     @Transactional(readOnly = true)
     public List<FallaRecurrenteDto> consultarRecurrencias(LocalDate desde, LocalDate hasta, String codigoQr, Integer tipoFallaId) {
+        return consultarRecurrencias(desde, hasta, codigoQr, null, tipoFallaId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FallaRecurrenteDto> consultarRecurrencias(LocalDate desde, LocalDate hasta, String codigoQr, Integer categoriaFallaId, Integer tipoFallaId) {
         validarRango(desde, hasta);
-        return reportes.consultarRecurrencias(desde, hasta, codigoQr, tipoFallaId);
+        return reportes.consultarRecurrencias(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReportePaginaDto consultarPagina(LocalDate desde, LocalDate hasta, String codigoQr, Integer tipoFallaId, int pagina) {
+        return consultarPagina(desde, hasta, codigoQr, null, tipoFallaId, pagina);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ReportePaginaDto consultarPagina(LocalDate desde, LocalDate hasta, String codigoQr, Integer categoriaFallaId, Integer tipoFallaId, int pagina) {
         validarRango(desde, hasta);
-        return paginarRecurrencias(desde, hasta, codigoQr, tipoFallaId, pagina);
+        return paginarRecurrencias(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId, pagina);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VistaInforme consultarVista(LocalDate desde, LocalDate hasta, String codigoQr, Integer tipoFallaId, int pagina, boolean detalleMantenimientos) {
+        return consultarVista(desde, hasta, codigoQr, null, tipoFallaId, pagina, detalleMantenimientos);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public VistaInforme consultarVista(LocalDate desde, LocalDate hasta, String codigoQr, Integer categoriaFallaId, Integer tipoFallaId, int pagina, boolean detalleMantenimientos) {
         validarRango(desde, hasta);
-        ReportePaginaDto resultado = paginarRecurrencias(desde, hasta, codigoQr, tipoFallaId, pagina);
+        ReportePaginaDto resultado = paginarRecurrencias(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId, pagina);
         var recurrencias = resultado.recurrencias();
         var primeras = recurrencias.isFirst() ? recurrencias.getContent()
-                : reportes.consultarPagina(desde, hasta, codigoQr, tipoFallaId, 0, 1);
-        InformeTecnicoDto informe = construirInforme(desde, hasta, codigoQr, tipoFallaId, LIMITE_VISTA, detalleMantenimientos, primeras);
+                : reportes.consultarPagina(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId, 0, 1);
+        InformeTecnicoDto informe = construirInforme(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId, LIMITE_VISTA, detalleMantenimientos, primeras);
         return new VistaInforme(resultado, informe);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public InformePdf consultarPdf(LocalDate desde, LocalDate hasta, String codigoQr, Integer tipoFallaId, boolean detalleMantenimientos) {
+        return consultarPdf(desde, hasta, codigoQr, null, tipoFallaId, detalleMantenimientos);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public InformePdf consultarPdf(LocalDate desde, LocalDate hasta, String codigoQr, Integer categoriaFallaId, Integer tipoFallaId, boolean detalleMantenimientos) {
         validarRango(desde, hasta);
-        var recurrencias = reportes.consultarRecurrencias(desde, hasta, codigoQr, tipoFallaId);
-        InformeTecnicoDto informe = construirInforme(desde, hasta, codigoQr, tipoFallaId, null, detalleMantenimientos, recurrencias);
+        var recurrencias = reportes.consultarRecurrencias(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId);
+        InformeTecnicoDto informe = construirInforme(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId, null, detalleMantenimientos, recurrencias);
         return new InformePdf(informe, recurrencias);
     }
 
-    private ReportePaginaDto paginarRecurrencias(LocalDate desde, LocalDate hasta, String codigoQr, Integer tipoFallaId, int pagina) {
+    private ReportePaginaDto paginarRecurrencias(LocalDate desde, LocalDate hasta, String codigoQr, Integer categoriaFallaId, Integer tipoFallaId, int pagina) {
         int tamano = 20;
-        ResumenReporteDto resumen = reportes.consultarResumen(desde, hasta, codigoQr, tipoFallaId);
+        ResumenReporteDto resumen = reportes.consultarResumen(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId);
         long ultimaPagina = resumen.cantidadPatrones() == 0 ? 0 : (resumen.cantidadPatrones() - 1) / tamano;
         int paginaActual = (int) Math.min(Math.max(0L, pagina), ultimaPagina);
-        var contenido = reportes.consultarPagina(desde, hasta, codigoQr, tipoFallaId, paginaActual, tamano);
+        var contenido = reportes.consultarPagina(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId, paginaActual, tamano);
         return new ReportePaginaDto(new PageImpl<>(contenido, PageRequest.of(paginaActual, tamano), resumen.cantidadPatrones()), resumen);
     }
 
-    private InformeTecnicoDto construirInforme(LocalDate desde, LocalDate hasta, String codigoQr, Integer tipoFallaId, Integer limite, boolean detalleMantenimientos, List<FallaRecurrenteDto> recurrencias) {
+    private InformeTecnicoDto construirInforme(LocalDate desde, LocalDate hasta, String codigoQr, Integer categoriaFallaId, Integer tipoFallaId, Integer limite, boolean detalleMantenimientos, List<FallaRecurrenteDto> recurrencias) {
         var estados = informes.incidenciasPorEstado(desde, hasta, codigoQr);
-        var categorias = informes.fallasPorCategoria(desde, hasta, codigoQr, tipoFallaId);
+        var categorias = informes.fallasPorCategoria(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId);
         long sinCorrectivo = categorias.stream().mapToLong(FallasCategoria::sinCorrectivo).sum();
         var preventivos = informes.preventivos(hasta, codigoQr);
         var equiposPrioritarios = informes.equiposPrioritarios(desde, hasta, codigoQr, LIMITE_VISTA);
@@ -90,7 +110,7 @@ public class ReporteService {
                 categorias.stream().map(FallasCategoria::barra).toList(), informes.mantenimientosPorTipo(desde, hasta, codigoQr),
                 informes.incidencias(desde, hasta, codigoQr, limite),
                 detalleMantenimientos ? informes.mantenimientos(desde, hasta, codigoQr, limite) : List.of(),
-                sinCorrectivo, sinCorrectivo > 0 ? informes.fallasSinCorrectivo(desde, hasta, codigoQr, tipoFallaId, limite) : List.of(),
+                sinCorrectivo, sinCorrectivo > 0 ? informes.fallasSinCorrectivo(desde, hasta, codigoQr, categoriaFallaId, tipoFallaId, limite) : List.of(),
                 preventivos, equiposPrioritarios, recomendar(equiposPrioritarios, recurrencias, sinCorrectivo, preventivos), detalleMantenimientos);
     }
 

@@ -1,4 +1,4 @@
-import { iniciarSelectorTipo } from "./selector-tipo.js";
+import { iniciarSelectorEquipoReporte } from "./selector-equipo.js";
 
 const formulario = document.querySelector("[data-reportes-filtros]");
 const contenedor = document.querySelector("[data-reportes-contenedor]");
@@ -8,8 +8,12 @@ const estado = document.querySelector("[data-reportes-estado]");
 const aviso = document.querySelector("[data-reportes-error]");
 const resumenExportacion = exportacion.querySelector("summary");
 const campoEquipo = formulario.elements.codigoQr;
-const sincronizarTipo = iniciarSelectorTipo(formulario.elements.tipoFallaId);
-const nombresFiltros = ["desde", "hasta", "codigoQr", "tipoFallaId"];
+const selectorEquipo = iniciarSelectorEquipoReporte({
+  codigoQr: campoEquipo,
+  activador: formulario.querySelector("[data-abrir-equipo]"),
+  dialogo: document.querySelector("[data-reportes-equipo-dialog]")
+}, () => cargarResultados(leerConsulta()));
+const nombresFiltros = ["desde", "hasta", "codigoQr", "categoriaFallaId"];
 let temporizador;
 let solicitudActual;
 
@@ -28,8 +32,8 @@ function restaurarFormulario(consulta) {
   formulario.elements.desde.value = consulta.get("desde") ?? formulario.dataset.desdeInicial;
   formulario.elements.hasta.value = consulta.get("hasta") ?? formulario.dataset.hastaInicial;
   campoEquipo.value = consulta.get("codigoQr") ?? "";
-  formulario.elements.tipoFallaId.value = consulta.get("tipoFallaId") ?? "";
-  sincronizarTipo();
+  formulario.elements.categoriaFallaId.value = consulta.get("categoriaFallaId") ?? "";
+  selectorEquipo.actualizarSeleccion(campoEquipo.value);
 }
 
 function bloquearExportacion() {
@@ -121,7 +125,7 @@ async function cargarResultados(consulta, { cambiarHistorial = true, enfocarRecu
     }
   } catch (error) {
     if (!solicitud.signal.aborted) {
-      mostrarError("El informe sigue mostrando la consulta anterior. Para reintentar, cambia un filtro o presiona Enter en el campo Equipo.");
+      mostrarError("El informe sigue mostrando la consulta anterior. Para reintentar, cambia un filtro o vuelve a seleccionar el equipo.");
     }
   } finally {
     if (solicitudActual === solicitud) {
@@ -183,8 +187,9 @@ contenedor.addEventListener("click", (evento) => {
   if (equipo && esClicNormal(evento)) {
     evento.preventDefault();
     campoEquipo.value = equipo.dataset.reportesEquipo;
+    selectorEquipo.actualizarSeleccion(campoEquipo.value);
     if (evento.detail === 0) {
-      campoEquipo.focus();
+      selectorEquipo.enfocarActivador();
     }
     cargarResultados(leerConsulta());
     return;
