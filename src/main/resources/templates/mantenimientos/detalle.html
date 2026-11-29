@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments/head :: head(${titulo})}"></head>
+
+<body>
+  <div class="app-layout">
+    <div th:replace="~{fragments/sidebar :: sidebar(${seccion})}"></div>
+    <div class="app-main">
+      <div th:replace="~{fragments/header :: header}"></div>
+      <main class="container-fluid app-content app-content--narrow">
+        <a class="flujo-regresar d-inline-flex align-items-center gap-2 text-decoration-none mb-4" th:href="${paginaFiltro == 0 and equipoFiltro.isEmpty() and tipoFiltro.isEmpty()} ? @{/mantenimientos} : @{/mantenimientos(equipo=${equipoFiltro}, tipo=${tipoFiltro}, pagina=${paginaFiltro})}">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#anterior"></use></svg>Volver
+        </a>
+        <header class="flujo-pagina-encabezado">
+          <div class="flujo-encabezado mb-0">
+            <span class="flujo-encabezado__icono" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#herramienta"></use></svg></span>
+            <h1>Mantenimiento <span th:text="|#${mantenimiento.id}|">#1</span></h1>
+          </div>
+          <a class="btn btn-primary" th:if="${puedeRegistrarMantenimiento}" th:href="@{/mantenimientos/nuevo(codigoQr=${mantenimiento.codigoQr})}">Nuevo mantenimiento</a>
+        </header>
+        <section class="flujo-panel flujo-detalle" aria-labelledby="titulo-detalle-mantenimiento">
+          <div class="flujo-panel__cabecera">
+            <h2 class="h5" id="titulo-detalle-mantenimiento">
+              <a class="flujo-detalle__enlace-equipo" th:if="${puedeGestionarEquipos}"
+                th:href="@{/equipos/{codigoQr}(codigoQr=${mantenimiento.codigoQr})}" th:text="${mantenimiento.codigoQr}">PC-001</a>
+              <span th:unless="${puedeGestionarEquipos}" th:text="${mantenimiento.codigoQr}">PC-001</span>
+            </h2>
+            <th:block th:replace="~{fragments/etiqueta-registro :: estado(${mantenimiento.tipo})}"></th:block>
+          </div>
+          <dl class="flujo-detalle__datos">
+            <dt>Trabajo</dt><dd class="text-break" th:text="${mantenimiento.descripcion}">Descripción</dd>
+            <dt>Registrado por</dt><dd th:text="${mantenimiento.reportante}">Responsable del registro</dd>
+            <dt>Fecha</dt><dd th:text="${#temporals.format(mantenimiento.fecha, 'dd/MM/yyyy · HH:mm')}">Fecha</dd>
+          </dl>
+          <section class="flujo-detalle__seccion" aria-labelledby="titulo-origen-mantenimiento">
+            <h3 class="h6 mb-2" id="titulo-origen-mantenimiento">Incidencia y falla asociadas</h3>
+            <p class="mb-2" th:if="${mantenimiento.incidenciaId != null}">
+              <a class="mantenimiento-vinculado__enlace" th:href="@{/incidencias/{id}(id=${mantenimiento.incidenciaId})}">
+                <span th:text="|Ver incidencia #${mantenimiento.incidenciaId}|">Ver incidencia #1</span>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#siguiente"></use></svg>
+              </a>
+            </p>
+            <p class="mb-2 text-body-secondary" th:if="${mantenimiento.incidenciaId == null}">Sin incidencia vinculada</p>
+            <p class="d-flex flex-wrap align-items-center gap-2 mb-0">
+              <strong>Falla asociada:</strong>
+              <span th:text="${mantenimiento.tipoFalla ?: 'Ninguna'}">Falla</span>
+              <span class="registro-item__estado" th:if="${mantenimiento.estadoVerificacionFalla != null}" th:text="${mantenimiento.estadoVerificacionFalla.etiqueta}">Por verificar</span>
+            </p>
+          </section>
+          <div class="flujo-detalle__componentes" th:if="${!mantenimiento.componentes.isEmpty()}">
+            <h3 class="h6">Componentes</h3>
+            <ul class="list-group list-group-flush">
+              <li class="list-group-item px-0" th:each="componente : ${mantenimiento.componentes}">
+                <strong th:text="${componente.accion}">Acción</strong>
+                <span th:text="|${componente.nombre} · ${componente.tipo} · ${componente.numeroSerie}|">Componente</span>
+              </li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+
+</html>

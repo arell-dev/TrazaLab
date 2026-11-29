@@ -31,6 +31,9 @@ public class Mantenimiento {
     @Column(name = "falla_id")
     private Integer fallaId;
 
+    @Column(name = "incidencia_id")
+    private Integer incidenciaId;
+
     @Column(name = "tipo", nullable = false, length = 15)
     private String tipo;
 
@@ -44,9 +47,14 @@ public class Mantenimiento {
     }
 
     public Mantenimiento(Computadora computadora, Usuario usuario, Integer fallaId, String tipo, String descripcion, LocalDateTime fecha) {
+        this(computadora, usuario, fallaId, null, tipo, descripcion, fecha);
+    }
+
+    public Mantenimiento(Computadora computadora, Usuario usuario, Integer fallaId, Integer incidenciaId, String tipo, String descripcion, LocalDateTime fecha) {
         this.computadora = computadora;
         this.usuario = usuario;
         this.fallaId = fallaId;
+        this.incidenciaId = incidenciaId;
         this.tipo = tipo;
         this.descripcion = descripcion;
         this.fecha = fecha;
@@ -66,6 +74,10 @@ public class Mantenimiento {
 
     public Integer getFallaId() {
         return fallaId;
+    }
+
+    public Integer getIncidenciaId() {
+        return incidenciaId;
     }
 
     public String getTipo() {

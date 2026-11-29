@@ -6,108 +6,44 @@
 <body>
   <div class="app-layout">
     <div th:replace="~{fragments/sidebar :: sidebar('incidencias')}"></div>
-
     <div class="app-main">
       <div th:replace="~{fragments/header :: header}"></div>
-
-      <main class="container-fluid app-content incidencias-pagina">
-        <header class="incidencias-encabezado">
-          <div class="incidencias-encabezado__contenido">
-            <div class="flujo-encabezado">
-              <span class="flujo-encabezado__icono material-symbols-outlined" aria-hidden="true">report_problem</span>
-              <h1>Incidencias</h1>
-            </div>
-            <p>Registra y consulta reportes asociados al historial técnico de cada equipo.</p>
+      <main class="container-fluid app-content">
+        <header class="flujo-pagina-encabezado">
+          <div class="flujo-encabezado mb-0">
+            <span class="flujo-encabezado__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#incidencia"></use></svg>
+            </span>
+            <h1>Incidencias</h1>
           </div>
-          <a class="btn btn-primary incidencias-encabezado__accion" th:href="@{/incidencias/nueva}">
-            <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
+          <a class="btn btn-primary" th:href="@{/incidencias/nueva}">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#agregar"></use></svg>
             Registrar incidencia
           </a>
         </header>
 
-        <div th:replace="~{fragments/mensajes :: mensajes}"></div>
+        <div class="alert alert-danger" role="alert" data-historial-error-filtro th:if="${errorFiltro}" th:text="${errorFiltro}"></div>
 
-        <section class="incidencias-acceso card app-card mb-4" aria-labelledby="titulo-registro-guiado">
-          <div class="incidencias-acceso__intro">
-            <span class="incidencias-acceso__eyebrow">REGISTRO GUIADO</span>
-            <h2 id="titulo-registro-guiado">Reporta una anomalía del equipo</h2>
-            <p>Identifica la computadora, describe lo observado y revisa el reporte antes de guardarlo.</p>
+        <th:block th:replace="~{fragments/historial-busqueda :: busqueda(@{/incidencias}, 'estado', 'incidencias', ${equipoFiltro}, ${estadoFiltro})}"></th:block>
+        <div class="alert alert-warning" data-historial-error role="alert" hidden>
+          <span data-historial-aviso></span>
+          <button class="btn btn-link p-0" type="button" data-historial-reintentar>Reintentar</button>
+        </div>
+
+        <section class="flujo-panel" aria-labelledby="titulo-historial-incidencias">
+          <div class="flujo-panel__cabecera">
+            <h2 class="h5" id="titulo-historial-incidencias">Historial de incidencias</h2>
+            <span class="small text-body-secondary" data-historial-conteo role="status" th:text="|${incidencias.totalElements} ${incidencias.totalElements == 1 ? 'registro' : 'registros'}|">0 registros</span>
           </div>
-          <ol class="incidencias-acceso__pasos" aria-label="Pasos del registro de incidencia">
-            <li><span>01</span><span>Equipo</span></li>
-            <li><span>02</span><span>Incidencia</span></li>
-            <li><span>03</span><span>Confirmación</span></li>
-          </ol>
-        </section>
-
-        <section class="flujo-panel incidencias-historial" aria-labelledby="titulo-lista-incidencias">
-          <div class="flujo-panel__cabecera incidencias-historial__cabecera">
-            <div>
-              <span class="incidencias-historial__eyebrow">SEGUIMIENTO TÉCNICO</span>
-              <h2 class="h5" id="titulo-lista-incidencias">Historial de reportes</h2>
-            </div>
-            <span class="incidencias-historial__contador">
-              <strong th:text="${incidencias.totalElements}">0</strong>
-              <span th:text="${incidencias.totalElements == 1} ? 'registro' : 'registros'">registros</span>
-            </span>
+          <div data-historial-contenedor aria-busy="false">
+            <th:block th:replace="~{incidencias/resultados :: resultados}"></th:block>
           </div>
-
-          <div class="registro-lista" th:unless="${incidencias.empty}">
-            <article class="registro-item incidencias-registro" th:each="incidencia : ${incidencias.content}">
-              <span class="registro-item__icono material-symbols-outlined" aria-hidden="true">desktop_windows</span>
-              <div class="registro-item__contenido">
-                <div class="registro-item__cabecera">
-                  <span class="incidencias-registro__etiqueta">Equipo</span>
-                  <strong th:text="${incidencia.codigoQr}">PC-001</strong>
-                  <span class="registro-item__estado" th:text="${incidencia.estado}">registrada</span>
-                </div>
-                <p class="registro-item__descripcion" th:text="${incidencia.descripcion}">Descripción de la incidencia</p>
-                <div class="registro-item__meta">
-                  <span class="material-symbols-outlined" aria-hidden="true">person</span>
-                  <span>Reportada por <strong th:text="${incidencia.reportante}">Reportante</strong></span>
-                </div>
-              </div>
-              <time class="incidencias-registro__fecha" th:datetime="${incidencia.fechaRegistro}"
-                th:text="${#temporals.format(incidencia.fechaRegistro, 'dd/MM/yyyy · HH:mm')}">Fecha</time>
-            </article>
-          </div>
-
-          <div class="registro-vacio incidencias-vacio" th:if="${incidencias.empty}">
-            <span class="material-symbols-outlined" aria-hidden="true">assignment_add</span>
-            <h3>Aún no hay reportes</h3>
-            <p>Cuando registres una incidencia, aparecerá aquí con el equipo, el reportante y la fecha.</p>
-            <a class="btn btn-primary" th:href="@{/incidencias/nueva}">Registrar primera incidencia</a>
-          </div>
-
-          <nav class="incidencias-paginacion" aria-label="Paginación del historial" th:if="${incidencias.totalPages > 1}">
-            <span class="small text-body-secondary" th:text="|Página ${incidencias.number + 1} de ${incidencias.totalPages}|">Página</span>
-            <div class="incidencias-paginacion__acciones">
-              <a class="btn btn-outline-secondary btn-sm" th:if="${!incidencias.first}"
-                th:href="@{/incidencias(pagina=${incidencias.number - 1})}" aria-label="Página anterior">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                Anterior
-              </a>
-              <span class="btn btn-outline-secondary btn-sm disabled" th:if="${incidencias.first}" aria-disabled="true">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                Anterior
-              </span>
-              <a class="btn btn-outline-secondary btn-sm" th:if="${!incidencias.last}"
-                th:href="@{/incidencias(pagina=${incidencias.number + 1})}" aria-label="Página siguiente">
-                Siguiente
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              </a>
-              <span class="btn btn-outline-secondary btn-sm disabled" th:if="${incidencias.last}" aria-disabled="true">
-                Siguiente
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="m10 6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              </span>
-            </div>
-          </nav>
         </section>
       </main>
     </div>
   </div>
-
   <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+  <script type="module" th:src="@{/js/historiales/busqueda.js}"></script>
 </body>
 
 </html>

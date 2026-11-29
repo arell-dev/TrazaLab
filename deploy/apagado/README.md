@@ -69,5 +69,3 @@ docker run --rm --network none --user 0:0 `
   --entrypoint bash postgres:16 `
   /prueba/deploy/apagado/pruebas/probar-apagado-seguro.sh
 ```
-
-Para las reglas vigentes del producto, consulta `../../../../AGENTS.md` y el plan único de la raíz del proyecto.

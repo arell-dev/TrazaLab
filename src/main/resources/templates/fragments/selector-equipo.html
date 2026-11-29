@@ -1,0 +1,17 @@
+<div th:fragment="selector" class="selector-equipo" data-selector-equipo th:attr="data-busqueda-url=@{/api/computadoras/buscar}">
+  <div data-busqueda-equipo>
+    <label class="form-label" for="busqueda-equipo">Buscar equipo</label>
+    <div class="selector-equipo__campo">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg#busqueda}"></use></svg>
+      <input class="form-control" id="busqueda-equipo" type="search" maxlength="100" autocomplete="off"
+        placeholder="QR, serie, marca, modelo o aula" aria-describedby="busqueda-equipo-ayuda" aria-controls="coincidencias-equipo" data-entrada-equipo>
+    </div>
+    <p class="form-text mb-0" id="busqueda-equipo-ayuda">Escribe al menos dos caracteres y selecciona un equipo.</p>
+    <p class="form-text mb-0" role="status" data-mensaje-busqueda></p>
+    <ul class="selector-equipo__resultados list-unstyled mb-0" id="coincidencias-equipo" aria-label="Equipos encontrados" data-resultados-equipo hidden></ul>
+  </div>
+  <div class="selector-equipo__seleccion" data-seleccion-equipo hidden>
+    <div class="selector-equipo__datos" data-datos-seleccion></div>
+    <button class="btn btn-outline-secondary" type="button" data-cambiar-equipo>Cambiar equipo</button>
+  </div>
+</div>

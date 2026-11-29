@@ -1,8 +1,11 @@
+import { iniciarSelectorEquipo } from "../componentes/selector-equipo.js";
 import { mostrarEquipoVerificado } from "./equipo-verificado.js";
+import { inicializarClasificacionSintoma } from "./clasificacion-sintoma.js";
+import { enfocarErrorFormulario, validarCampos } from "../componentes/validacion-formularios.js";
 
 const inicializarContadores = () => {
   document.querySelectorAll("[data-caracteres-maximos]").forEach((campo) => {
-    const contador = campo.closest(".mb-4")?.querySelector("[data-conteo-caracteres]");
+    const contador = campo.closest("[data-grupo-caracteres]")?.querySelector("[data-conteo-caracteres]");
 
     if (!contador) {
       return;
@@ -32,13 +35,17 @@ const inicializarFormularioIncidencia = () => {
   const enlaceCancelar = formulario.querySelector("[data-step-cancel]");
   const entradaEquipo = formulario.querySelector("#codigoQr");
   const selectorTipo = formulario.querySelector("#tipoFallaId");
+  const selectorCategoriaSintoma = formulario.querySelector("[data-categoria-sintoma]");
+  const entradaBusquedaSintoma = formulario.querySelector("[data-busqueda-sintoma]");
+  const entradaSintomaPersonalizado = formulario.querySelector("[data-detalle-sintoma]");
   const entradaDescripcion = formulario.querySelector("#descripcion");
-  const indicadorCargaEquipo = formulario.querySelector("[data-equipo-cargando]");
   const mensajeErrorEquipo = formulario.querySelector("[data-equipo-error]");
-  let pasoActual = Number(formulario.dataset.initialStep) || 1;
-  let solicitudEquipo = 0;
-  let codigoQrVerificado = "";
+  const panelEquipo = formulario.querySelector("[data-equipo-resumen]");
+  let pasoActual = 1;
+  let consultaEquipo;
   let equipoVerificado = null;
+
+  inicializarClasificacionSintoma(formulario);
 
   const actualizarResumen = () => {
     const resumenEquipo = formulario.querySelector("[data-resumen-equipo]");
@@ -50,18 +57,20 @@ const inicializarFormularioIncidencia = () => {
       return;
     }
 
-    const fabricanteModelo = equipoVerificado
-      ? [equipoVerificado.marca, equipoVerificado.modelo]
-          .filter((valor) => typeof valor === "string" && valor.trim())
-          .join(" ")
-      : "";
-    resumenEquipo.textContent = equipoVerificado
-      ? [equipoVerificado.codigoQr, fabricanteModelo].filter(Boolean).join(" · ")
-      : entradaEquipo.value.trim() || "Sin código";
+    const fabricanteModelo = [equipoVerificado?.marca, equipoVerificado?.modelo].filter(Boolean).join(" ");
+    resumenEquipo.textContent = [equipoVerificado?.codigoQr, fabricanteModelo].filter(Boolean).join(" · ");
     if (resumenUbicacion) {
       resumenUbicacion.textContent = equipoVerificado?.ubicacion || "No registrada";
     }
-    resumenTipo.textContent = selectorTipo.selectedOptions[0]?.textContent.trim() || "Sin clasificar";
+    const categoriaSeleccionada = selectorTipo.dataset.sintomaCategoria || "";
+    const nombreSeleccionado = selectorTipo.dataset.sintomaNombre || "";
+    const detallePersonalizado = formulario.querySelector("[data-detalle-sintoma]")?.value.trim();
+    const sintomaSeleccionado = selectorTipo.dataset.sintomaOtro === "true"
+      ? `Otro${detallePersonalizado ? `: ${detallePersonalizado}` : ""}`
+      : nombreSeleccionado;
+    resumenTipo.textContent = sintomaSeleccionado
+      ? [categoriaSeleccionada, sintomaSeleccionado].filter(Boolean).join(" · ")
+      : "Selecciona una clasificación";
     resumenDescripcion.textContent = entradaDescripcion.value.trim() || "Sin descripción";
   };
 
@@ -91,13 +100,13 @@ const inicializarFormularioIncidencia = () => {
     });
 
     botonAnterior.hidden = pasoActual === 1;
-    botonSiguiente.hidden = pasoActual === paneles.length;
+    botonSiguiente.hidden = pasoActual === paneles.length || (pasoActual === 1 && !equipoVerificado);
     botonGuardar.hidden = pasoActual !== paneles.length;
     enlaceCancelar.hidden = pasoActual !== 1;
     botonSiguiente.textContent = pasoActual === 1
-      ? (equipoVerificado ? "Continuar a la incidencia" : "Verificar equipo")
+      ? "Continuar"
       : "Siguiente";
-    formulario.querySelector("[data-equipo-resumen]").hidden = pasoActual === paneles.length || !equipoVerificado;
+    panelEquipo.hidden = pasoActual !== 2 || !equipoVerificado;
 
     if (pasoActual === paneles.length) {
       actualizarResumen();
@@ -112,127 +121,88 @@ const inicializarFormularioIncidencia = () => {
     }
   };
 
-  const mostrarErrorEquipo = (mensaje) => {
-    mensajeErrorEquipo.textContent = mensaje;
-    mensajeErrorEquipo.hidden = false;
+  const seleccionarEquipo = (equipo) => {
+    equipoVerificado = equipo;
+    entradaEquipo.value = equipo.codigoQr;
+    mensajeErrorEquipo.hidden = true;
+    mostrarEquipoVerificado(formulario, equipo);
+    mostrarPaso(2);
   };
 
-  const limpiarEquipoVerificado = () => {
-    equipoVerificado = null;
-    codigoQrVerificado = "";
-    formulario.querySelector("[data-equipo-resumen]").hidden = true;
-    formulario.querySelector("[data-equipo-historial]").replaceChildren();
-  };
-
-  const verificarEquipo = async () => {
-    const codigoQr = entradaEquipo.value.trim();
-
-    if (!codigoQr) {
-      entradaEquipo.reportValidity();
-      return false;
-    }
-
-    const codigoNormalizado = codigoQr.toLocaleLowerCase("es-PE");
-    const codigoVerificadoNormalizado = codigoQrVerificado.toLocaleLowerCase("es-PE");
-
-    if (equipoVerificado && codigoNormalizado === codigoVerificadoNormalizado) {
-      return true;
-    }
-
-    const solicitudActual = ++solicitudEquipo;
-    const endpoint = new URL(formulario.dataset.equipoHistorialUrl, window.location.origin);
+  const consultarEquipo = async (ruta, codigoQr, signal) => {
+    const endpoint = new URL(ruta, window.location.origin);
     endpoint.searchParams.set("codigoQr", codigoQr);
-    indicadorCargaEquipo.hidden = false;
-    mensajeErrorEquipo.hidden = true;
-    botonSiguiente.disabled = true;
+    const respuesta = await fetch(endpoint, { headers: { Accept: "application/json" }, signal });
+    if (!respuesta.ok) {
+      throw new Error("No se pudo consultar el equipo.");
+    }
+    return respuesta.json();
+  };
 
+  const cargarDatosEquipo = async (codigoQr, restaurar = false) => {
+    consultaEquipo?.abort();
+    consultaEquipo = new AbortController();
+    const { signal } = consultaEquipo;
     try {
-      const respuesta = await fetch(endpoint, {
-        headers: { Accept: "application/json" }
-      });
-      const datos = await respuesta.json().catch(() => ({}));
-
-      if (solicitudActual !== solicitudEquipo) {
-        return false;
+      const equipo = await consultarEquipo(formulario.dataset.equipoUrl, codigoQr, signal);
+      if (signal.aborted) {
+        return;
       }
-
-      if (!respuesta.ok) {
-        throw new Error(datos.detail || "No se encontró un equipo con ese código QR.");
+      if (restaurar) {
+        selectorEquipo.mostrarSeleccion(equipo);
+        seleccionarEquipo(equipo);
+        enfocarErrorFormulario(formulario);
+      } else {
+        equipoVerificado = equipo;
+        mostrarEquipoVerificado(formulario, equipoVerificado);
+        if (pasoActual === paneles.length) {
+          actualizarResumen();
+        }
       }
-
-      equipoVerificado = datos;
-      codigoQrVerificado = codigoQr;
-      mostrarEquipoVerificado(formulario, datos);
-      return true;
-    } catch (error) {
-      if (solicitudActual !== solicitudEquipo) {
-        return false;
+      if (formulario.dataset.equipoHistorialUrl) {
+        const historial = await consultarEquipo(formulario.dataset.equipoHistorialUrl, codigoQr, signal);
+        if (!signal.aborted) {
+          equipoVerificado.incidencias = historial.incidencias;
+          mostrarEquipoVerificado(formulario, equipoVerificado);
+        }
       }
-
-      limpiarEquipoVerificado();
-      mostrarErrorEquipo(error instanceof Error && error.message
-        ? error.message
-        : "No se pudo consultar el equipo. Intenta nuevamente.");
-      return false;
-    } finally {
-      if (solicitudActual === solicitudEquipo) {
-        indicadorCargaEquipo.hidden = true;
-        botonSiguiente.disabled = false;
+    } catch {
+      if (!signal.aborted && !equipoVerificado) {
+        mensajeErrorEquipo.textContent = "No se pudo recuperar el equipo del reporte. Búscalo nuevamente.";
+        mensajeErrorEquipo.hidden = false;
+      } else if (!signal.aborted && formulario.dataset.equipoHistorialUrl) {
+        equipoVerificado.errorHistorial = true;
+        mostrarEquipoVerificado(formulario, equipoVerificado);
       }
     }
   };
 
-  entradaEquipo.addEventListener("input", () => {
-    const codigoActual = entradaEquipo.value.trim().toLocaleLowerCase("es-PE");
-    const codigoVerificado = codigoQrVerificado.toLocaleLowerCase("es-PE");
-
-    if (equipoVerificado && codigoActual === codigoVerificado) {
-      return;
-    }
-
-    solicitudEquipo += 1;
-    limpiarEquipoVerificado();
-    mensajeErrorEquipo.hidden = true;
-    indicadorCargaEquipo.hidden = true;
-    botonSiguiente.disabled = false;
-
+  const selectorEquipo = iniciarSelectorEquipo(formulario, (equipo) => {
+    seleccionarEquipo(equipo);
+    cargarDatosEquipo(equipo.codigoQr);
+  }, () => {
+    consultaEquipo?.abort();
+    equipoVerificado = null;
+    entradaEquipo.value = "";
     mostrarPaso(1);
   });
 
-  botonSiguiente.addEventListener("click", async () => {
+  botonSiguiente.addEventListener("click", () => {
     const panelActual = paneles.find((panel) => Number(panel.dataset.stepPanel) === pasoActual);
-    const campoInvalido = panelActual.querySelector(":invalid");
-
-    if (campoInvalido) {
-      campoInvalido.reportValidity();
+    if (!validarCampos(panelActual)) {
       return;
     }
 
-    if (pasoActual === 1) {
-      if (!equipoVerificado) {
-        if (!await verificarEquipo()) {
-          return;
-        }
-
-        mostrarPaso(1);
-        return;
-      }
+    if (equipoVerificado) {
+      mostrarPaso(Math.min(pasoActual + 1, paneles.length));
     }
-
-    if (pasoActual > 1 && !equipoVerificado) {
-      mostrarPaso(1);
-      mostrarErrorEquipo("Verifica el equipo antes de continuar con el reporte.");
-      return;
-    }
-
-    mostrarPaso(Math.min(pasoActual + 1, paneles.length));
   });
 
   botonAnterior.addEventListener("click", () => {
     mostrarPaso(Math.max(pasoActual - 1, 1));
   });
 
-  [selectorTipo, entradaDescripcion].forEach((campo) => {
+  [selectorCategoriaSintoma, selectorTipo, entradaBusquedaSintoma, entradaDescripcion, entradaSintomaPersonalizado].filter(Boolean).forEach((campo) => {
     campo.addEventListener("input", actualizarResumen);
     campo.addEventListener("change", actualizarResumen);
   });
@@ -245,12 +215,10 @@ const inicializarFormularioIncidencia = () => {
 
   mostrarPaso(pasoActual);
 
-  if (pasoActual > 1) {
-    verificarEquipo().then((verificado) => {
-      if (!verificado) {
-        mostrarPaso(1);
-      }
-    });
+  if (entradaEquipo.value && formulario.dataset.qrInvalido !== "true") {
+    cargarDatosEquipo(entradaEquipo.value, true);
+  } else {
+    enfocarErrorFormulario(formulario);
   }
 };
 

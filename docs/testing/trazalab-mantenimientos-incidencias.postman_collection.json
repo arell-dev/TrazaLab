@@ -1,0 +1,2087 @@
+{
+  "info": {
+    "name": "TrazaLab · Mantenimientos e incidencias",
+    "description": "Ejecuta la colección completa sobre una base local de prueba. Configura baseUrl, correoDocente, contrasenaDocente, correoTecnico, contrasenaTecnico, correoAdministrador, contrasenaAdministrador, codigoQr, codigoQrOtro, aulaBusqueda y criterioHistorial. Ambos equipos deben existir y tener una falla confirmada. Usa una serie, marca o modelo del primer equipo en criterioHistorial. La colección usa cookies de sesión y modifica los reportes sintéticos de esta ejecución.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "codigoQr",
+      "value": "PC-001"
+    },
+    {
+      "key": "codigoQrOtro",
+      "value": ""
+    },
+    {
+      "key": "criterioHistorial",
+      "value": "PC-001"
+    },
+    {
+      "key": "aulaBusqueda",
+      "value": "A0301"
+    },
+    {
+      "key": "correoDocente",
+      "value": ""
+    },
+    {
+      "key": "contrasenaDocente",
+      "value": ""
+    },
+    {
+      "key": "correoTecnico",
+      "value": ""
+    },
+    {
+      "key": "contrasenaTecnico",
+      "value": ""
+    },
+    {
+      "key": "csrfToken",
+      "value": ""
+    },
+    {
+      "key": "fallaId",
+      "value": ""
+    },
+    {
+      "key": "fallaAjenaId",
+      "value": ""
+    },
+    {
+      "key": "marcaIncidencia",
+      "value": ""
+    },
+    {
+      "key": "marcaPreventivo",
+      "value": ""
+    },
+    {
+      "key": "marcaCorrectivo",
+      "value": ""
+    },
+    {
+      "key": "marcaRechazada",
+      "value": ""
+    },
+    {
+      "key": "correoAdministrador",
+      "value": ""
+    },
+    {
+      "key": "contrasenaAdministrador",
+      "value": ""
+    },
+    {
+      "key": "incidenciaId",
+      "value": ""
+    },
+    {
+      "key": "clasificacionEdicionId",
+      "value": ""
+    },
+    {
+      "key": "marcaIncidenciaEditada",
+      "value": ""
+    },
+    {
+      "key": "marcaMantenimientoAdministrador",
+      "value": ""
+    },
+    {
+      "key": "mantenimientoAdministradorRuta",
+      "value": ""
+    },
+    {
+      "key": "incidenciaSinFallaId",
+      "value": ""
+    },
+    {
+      "key": "marcaIncidenciaSinFalla",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Docente · selección y registro",
+      "item": [
+        {
+          "name": "Iniciar sesión como Docente",
+          "item": [
+            {
+              "name": "Obtener formulario y CSRF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/usuarios/login",
+                "description": "Guarda el token del formulario de acceso para la sesión del rol."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('El formulario está disponible', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "const coincidencia = pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
+                      "pm.test('El formulario lleva CSRF', function () {",
+                      "  pm.expect(coincidencia).to.not.eql(null);",
+                      "});",
+                      "pm.collectionVariables.set('csrfToken', coincidencia ? coincidencia[1] : '');"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Entrar como Docente",
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              },
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/x-www-form-urlencoded"
+                  }
+                ],
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "_csrf",
+                      "value": "{{csrfToken}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "username",
+                      "value": "{{correoDocente}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "{{contrasenaDocente}}",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "url": "{{baseUrl}}/usuarios/login",
+                "description": "Usa las credenciales de una cuenta de prueba activa e inicia una sesión con el rol indicado."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('La sesión inicia y redirige a Disponibilidad', function () {",
+                      "  pm.response.to.have.status(302);",
+                      "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/disponibilidad$/);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Buscar por QR exacto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/computadoras/buscar?texto={{codigoQr}}",
+            "description": "Autoriza la selección para Docente. Limita las coincidencias a ocho y prioriza el QR exacto."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('La coincidencia exacta aparece primero y solo devuelve identificación', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const equipos = pm.response.json();",
+                  "  pm.expect(equipos).to.be.an('array').with.length.within(1, 8);",
+                  "  pm.expect(equipos[0].codigoQr).to.eql(pm.variables.get('codigoQr'));",
+                  "  equipos.forEach(function (equipo) {",
+                  "    pm.expect(equipo).to.have.all.keys('codigoQr', 'modelo', 'ubicacion');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar por aula",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/computadoras/buscar?texto={{aulaBusqueda}}",
+            "description": "Busca equipos por el código del aula configurada."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('La búsqueda devuelve equipos de la ubicación solicitada', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const equipos = pm.response.json();",
+                  "  pm.expect(equipos).to.be.an('array').with.length.within(1, 8);",
+                  "  pm.expect(equipos.some(function (equipo) {",
+                  "    return equipo.ubicacion.includes(pm.variables.get('aulaBusqueda'));",
+                  "  })).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar sin coincidencias",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/computadoras/buscar?texto=sin-coincidencia-{{$guid}}",
+            "description": "Un término sin coincidencias devuelve una lista vacía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El buscador devuelve una lista vacía', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar equipo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/computadoras/verificacion?codigoQr={{codigoQr}}",
+            "description": "Comprueba el acceso a la verificación existente del equipo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El equipo existe y puede verificarse', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().codigoQr).to.eql(pm.variables.get('codigoQr'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar historial técnico restringido",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/computadoras/historial?codigoQr={{codigoQr}}",
+            "description": "El historial técnico del equipo conserva sus permisos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Docente recibe 403 en el historial técnico', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar listado de mantenimientos restringido",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mantenimientos?equipo={{criterioHistorial}}&tipo=preventivo&pagina=0",
+            "description": "El listado de mantenimientos conserva sus permisos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Docente recibe 403 en el listado de mantenimientos', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar fragmento de mantenimientos restringido",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mantenimientos/resultados?equipo={{criterioHistorial}}&tipo=preventivo&pagina=0",
+            "description": "El fragmento de mantenimientos aplica los mismos permisos del listado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Docente recibe 403 en el fragmento', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Abrir formulario de incidencia",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/nueva",
+            "description": "Guarda el token CSRF de la sesión de Docente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El formulario está disponible', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const coincidencia = pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
+                  "pm.test('El formulario lleva CSRF', function () {",
+                  "  pm.expect(coincidencia).to.not.eql(null);",
+                  "});",
+                  "pm.collectionVariables.set('csrfToken', coincidencia ? coincidencia[1] : '');",
+                  "const selector = pm.response.text().match(/<select\\b[^>]*name=\"tipoFallaId\"[^>]*>([\\s\\S]*?)<\\/select>/);",
+                  "const clasificacion = selector && selector[1].match(/<option\\b[^>]*value=\"(\\d+)\"/);",
+                  "pm.test(\"El reporte ofrece síntomas del catálogo\", function () {",
+                  "  pm.expect(clasificacion && clasificacion[1]).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.collectionVariables.set('clasificacionEdicionId', clasificacion ? clasificacion[1] : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar incidencia",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "codigoQr",
+                  "value": "{{codigoQr}}",
+                  "type": "text"
+                },
+                {
+                  "key": "descripcion",
+                  "value": "{{marcaIncidencia}}",
+                  "type": "text"
+                },
+                {
+                  "key": "tipoFallaId",
+                  "value": "{{clasificacionEdicionId}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/incidencias",
+            "description": "Registra una incidencia con clasificación de síntoma requerida desde la sesión de Docente."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('marcaIncidencia', 'Incidencia Postman ' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El reporte se registra y redirige al historial', function () {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/incidencias$/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar fragmento de incidencias",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/resultados?equipo={{criterioHistorial}}&estado=REGISTRADA&pagina=0",
+            "description": "Comprueba que la incidencia nueva se encuentra con el criterio y el filtro de estado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El fragmento de incidencias incluye el reporte registrado', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "  const html = pm.response.text();",
+                  "  pm.expect(html).to.include('data-historial-resultados');",
+                  "  pm.expect(html).to.include('data-pagina=\"0\"');",
+                  "  pm.expect(html).to.include('data-total=');",
+                  "  pm.expect(html).not.to.match(/<html[\\s>]/i);",
+                  "  pm.expect(html).to.include(pm.variables.get('marcaIncidencia'));",
+                  "});",
+                  "const marca = pm.variables.get('marcaIncidencia');",
+                  "const fila = (pm.response.text().match(/<article\\b[\\s\\S]*?<\\/article>/g) || [])",
+                  "  .find(function (articulo) { return articulo.includes(marca); });",
+                  "const enlace = fila && fila.match(/href=\"[^\"]*\\/incidencias\\/(\\d+)(?:[?\"])/);",
+                  "pm.test('El enlace al detalle identifica el registro de esta ejecución', function () {",
+                  "  pm.expect(enlace && enlace[1]).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.collectionVariables.set('incidenciaId', enlace ? enlace[1] : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar detalle de la incidencia como Docente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}",
+            "description": "Confirma el acceso al detalle sin habilitar su edición."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El detalle muestra la incidencia sin aviso', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const html = pm.response.text();",
+                  "  pm.expect(html).to.include(pm.variables.get('marcaIncidencia'));",
+                  "  pm.expect(html).not.to.include('>Editar incidencia</a>');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar apertura de la edición como Docente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}/editar",
+            "description": "Comprueba que poder consultar una incidencia no concede el permiso de edición."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('La edición de incidencias responde 403 para Docente', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar diagnóstico como Docente",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "causa",
+                  "value": "ACCION_HUMANA",
+                  "type": "text"
+                },
+                {
+                  "key": "resultado",
+                  "value": "SIN_FALLA_COMPROBADA",
+                  "type": "text"
+                },
+                {
+                  "key": "evidencia",
+                  "value": "Cable de alimentación desconectado.",
+                  "type": "text"
+                },
+                {
+                  "key": "accion",
+                  "value": "Se conectó el cable y se comprobó el encendido.",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}/diagnostico",
+            "description": "Intenta diagnosticar la incidencia con una cuenta Docente y un token válido."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El diagnóstico requiere permiso técnico\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar archivo como Docente",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "motivo",
+                  "value": "Verificación de permisos Postman.",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}/archivar",
+            "description": "Intenta archivar la incidencia desde la sesión Docente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El archivo requiere permiso técnico\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar incidencia con QR inexistente",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "codigoQr",
+                  "value": "inexistente-{{$guid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "descripcion",
+                  "value": "{{marcaRechazada}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/incidencias",
+            "description": "Comprueba que el servidor valida el equipo y conserva la descripción al volver al formulario."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('marcaRechazada', 'Borrador de incidencia Postman ' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El formulario indica que el QR es inválido y conserva la descripción', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const html = pm.response.text();",
+                  "  pm.expect(html).to.include('No existe una computadora con ese código QR.');",
+                  "  pm.expect(html).to.include(pm.variables.get('marcaRechazada'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Técnico · selección y registro",
+      "item": [
+        {
+          "name": "Iniciar sesión como Técnico",
+          "item": [
+            {
+              "name": "Obtener formulario y CSRF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/usuarios/login",
+                "description": "Guarda el token del formulario de acceso para la sesión del rol."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('El formulario está disponible', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "const coincidencia = pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
+                      "pm.test('El formulario lleva CSRF', function () {",
+                      "  pm.expect(coincidencia).to.not.eql(null);",
+                      "});",
+                      "pm.collectionVariables.set('csrfToken', coincidencia ? coincidencia[1] : '');"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Entrar como Técnico",
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              },
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/x-www-form-urlencoded"
+                  }
+                ],
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "_csrf",
+                      "value": "{{csrfToken}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "username",
+                      "value": "{{correoTecnico}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "{{contrasenaTecnico}}",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "url": "{{baseUrl}}/usuarios/login",
+                "description": "Usa las credenciales de una cuenta de prueba activa e inicia una sesión con el rol indicado."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('La sesión inicia y redirige a Disponibilidad', function () {",
+                      "  pm.response.to.have.status(302);",
+                      "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/disponibilidad$/);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Consultar historial técnico reciente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/computadoras/historial?codigoQr={{codigoQr}}",
+            "description": "Confirma que el rol técnico conserva acceso al historial técnico."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Técnico puede consultar el historial técnico', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Abrir formulario con QR de enlace",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mantenimientos/nuevo?codigoQr={{codigoQr}}",
+            "description": "Abre el asistente con el QR del enlace y guarda el token CSRF de la sesión técnica."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El formulario está disponible', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const coincidencia = pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
+                  "pm.test('El formulario lleva CSRF', function () {",
+                  "  pm.expect(coincidencia).to.not.eql(null);",
+                  "});",
+                  "pm.collectionVariables.set('csrfToken', coincidencia ? coincidencia[1] : '');",
+                  "pm.test('El formulario recibe el QR del enlace', function () {",
+                  "  pm.expect(pm.response.text()).to.include(pm.variables.get('codigoQr'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar fallas y componentes del equipo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/mantenimientos/equipo?codigoQr={{codigoQr}}",
+            "description": "Obtiene la falla propia y los componentes del equipo elegido."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El equipo contiene sus fallas y componentes', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const resultado = pm.response.json();",
+                  "  pm.expect(resultado.equipo.codigoQr).to.eql(pm.variables.get('codigoQr'));",
+                  "  pm.expect(resultado.componentes).to.be.an('array');",
+                  "  pm.expect(resultado.fallas).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(resultado.fallas[0].id).to.be.a('number');",
+                  "  pm.expect(resultado.fallas.some(falla => falla.descripcion === pm.variables.get('marcaIncidencia'))).to.eql(false);",
+                  "  pm.collectionVariables.set('fallaId', resultado.fallas[0].id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar la falla del segundo equipo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/mantenimientos/equipo?codigoQr={{codigoQrOtro}}",
+            "description": "Obtiene una falla de un segundo equipo para validar el vínculo del correctivo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El segundo equipo devuelve una falla propia', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const resultado = pm.response.json();",
+                  "  pm.expect(resultado.equipo.codigoQr).to.eql(pm.variables.get('codigoQrOtro'));",
+                  "  pm.expect(resultado.componentes).to.be.an('array');",
+                  "  pm.expect(resultado.fallas).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(resultado.fallas[0].id).to.be.a('number');",
+                  "  pm.collectionVariables.set('fallaAjenaId', resultado.fallas[0].id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar mantenimiento preventivo",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "codigoQr",
+                  "value": "{{codigoQr}}",
+                  "type": "text"
+                },
+                {
+                  "key": "tipo",
+                  "value": "preventivo",
+                  "type": "text"
+                },
+                {
+                  "key": "fallaId",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "descripcion",
+                  "value": "{{marcaPreventivo}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/mantenimientos",
+            "description": "Registra un preventivo con el equipo elegido y la sesión técnica."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('marcaPreventivo', 'Preventivo Postman ' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El registro redirige al detalle del mantenimiento guardado', function () {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/mantenimientos\\/\\d+$/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar mantenimiento correctivo",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "codigoQr",
+                  "value": "{{codigoQr}}",
+                  "type": "text"
+                },
+                {
+                  "key": "tipo",
+                  "value": "correctivo",
+                  "type": "text"
+                },
+                {
+                  "key": "fallaId",
+                  "value": "{{fallaId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "descripcion",
+                  "value": "{{marcaCorrectivo}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/mantenimientos",
+            "description": "Registra un correctivo asociado a una falla del equipo seleccionado."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('marcaCorrectivo', 'Correctivo Postman ' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El registro redirige al detalle del mantenimiento guardado', function () {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/mantenimientos\\/\\d+$/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar correctivo con falla de otro equipo",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "codigoQr",
+                  "value": "{{codigoQr}}",
+                  "type": "text"
+                },
+                {
+                  "key": "tipo",
+                  "value": "correctivo",
+                  "type": "text"
+                },
+                {
+                  "key": "fallaId",
+                  "value": "{{fallaAjenaId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "descripcion",
+                  "value": "{{marcaRechazada}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/mantenimientos",
+            "description": "Comprueba la validación del vínculo y la conservación del borrador."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('marcaRechazada', 'Borrador de mantenimiento Postman ' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El formulario rechaza la falla ajena y conserva la descripción', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const html = pm.response.text();",
+                  "  pm.expect(html).to.include('La falla seleccionada no existe o pertenece a otro equipo.');",
+                  "  pm.expect(html).to.include(pm.variables.get('marcaRechazada'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar fragmento de preventivos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mantenimientos/resultados?equipo={{criterioHistorial}}&tipo=preventivo&pagina=0",
+            "description": "Verifica que el fragmento incluye el preventivo y filtra el correctivo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El fragmento contiene el preventivo registrado', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "  const html = pm.response.text();",
+                  "  pm.expect(html).to.include('data-historial-resultados');",
+                  "  pm.expect(html).to.include('data-pagina=\"0\"');",
+                  "  pm.expect(html).to.include('data-total=');",
+                  "  pm.expect(html).not.to.match(/<html[\\s>]/i);",
+                  "  pm.expect(html).to.include(pm.variables.get('marcaPreventivo'));",
+                  "  pm.expect(html).not.to.include(pm.variables.get('marcaCorrectivo'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar fragmento de correctivos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mantenimientos/resultados?equipo={{criterioHistorial}}&tipo=correctivo&pagina=0",
+            "description": "Verifica que el fragmento incluye el correctivo y excluye el borrador rechazado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El fragmento contiene el correctivo guardado y excluye el rechazado', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "  const html = pm.response.text();",
+                  "  pm.expect(html).to.include('data-historial-resultados');",
+                  "  pm.expect(html).to.include('data-pagina=\"0\"');",
+                  "  pm.expect(html).to.include('data-total=');",
+                  "  pm.expect(html).not.to.match(/<html[\\s>]/i);",
+                  "  pm.expect(html).to.include(pm.variables.get('marcaCorrectivo'));",
+                  "  pm.expect(html).not.to.include(pm.variables.get('marcaRechazada'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Administrador · edición y mantenimiento",
+      "item": [
+        {
+          "name": "Iniciar sesión como Administrador",
+          "item": [
+            {
+              "name": "Obtener formulario y CSRF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/usuarios/login",
+                "description": "Guarda el token del formulario de acceso para la sesión del rol."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('El formulario está disponible', function () {",
+                      "  pm.response.to.have.status(200);",
+                      "});",
+                      "const coincidencia = pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
+                      "pm.test('El formulario lleva CSRF', function () {",
+                      "  pm.expect(coincidencia).to.not.eql(null);",
+                      "});",
+                      "pm.collectionVariables.set('csrfToken', coincidencia ? coincidencia[1] : '');"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Entrar como Administrador",
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              },
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/x-www-form-urlencoded"
+                  }
+                ],
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "_csrf",
+                      "value": "{{csrfToken}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "username",
+                      "value": "{{correoAdministrador}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "password",
+                      "value": "{{contrasenaAdministrador}}",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "url": "{{baseUrl}}/usuarios/login",
+                "description": "Usa las credenciales de una cuenta de prueba activa e inicia una sesión con el rol indicado."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('La sesión inicia y redirige a Disponibilidad', function () {",
+                      "  pm.response.to.have.status(302);",
+                      "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/disponibilidad$/);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Abrir la edición de la incidencia",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}/editar",
+            "description": "Obtiene el borrador del reporte creado como Docente y una opción real del catálogo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const html = pm.response.text();",
+                  "const csrf = html.match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
+                  "const selector = html.match(/<select\\b[^>]*name=\"tipoFallaId\"[^>]*>([\\s\\S]*?)<\\/select>/);",
+                  "const clasificacion = selector && selector[1].match(/<option\\b[^>]*value=\"(\\d+)\"[^>]*>\\s*Software · Sistema operativo\\s*<\\/option>/);",
+                  "pm.test('Administrador recibe el formulario, el borrador y el catálogo', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(html).to.include(pm.variables.get('marcaIncidencia'));",
+                  "  pm.expect(csrf && csrf[1]).to.be.a('string').and.not.be.empty;",
+                  "  pm.expect(clasificacion && clasificacion[1]).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.collectionVariables.set('csrfToken', csrf ? csrf[1] : '');",
+                  "pm.collectionVariables.set('clasificacionEdicionId', clasificacion ? clasificacion[1] : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar edición con clasificación inválida",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "estado",
+                  "value": "ATENDIDA",
+                  "type": "text"
+                },
+                {
+                  "key": "descripcion",
+                  "value": "{{marcaIncidenciaEditada}}",
+                  "type": "text"
+                },
+                {
+                  "key": "tipoFallaId",
+                  "value": "invalida",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}/editar",
+            "description": "Envía un identificador que no se puede convertir y verifica que el error queda junto al campo con el borrador intacto."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('marcaIncidenciaEditada', pm.variables.get('marcaIncidencia') + ' revisada');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El formulario señala el campo y conserva la descripción enviada', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const html = pm.response.text();",
+                  "  pm.expect(html).to.match(/data-error-campo=\"tipoFallaId\"[^>]*>\\s*Selecciona una clasificación del catálogo\\./);",
+                  "  pm.expect(html).to.include(pm.variables.get('marcaIncidenciaEditada'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guardar estado, descripción y clasificación",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "estado",
+                  "value": "ATENDIDA",
+                  "type": "text"
+                },
+                {
+                  "key": "descripcion",
+                  "value": "{{marcaIncidenciaEditada}}",
+                  "type": "text"
+                },
+                {
+                  "key": "tipoFallaId",
+                  "value": "{{clasificacionEdicionId}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}/editar",
+            "description": "Modifica únicamente la incidencia que creó esta ejecución."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Guardar la edición redirige al mismo detalle', function () {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.match(new RegExp('/incidencias/' + pm.variables.get('incidenciaId') + '$'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar cambios y aviso de actualización",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}",
+            "description": "Comprueba la persistencia de los datos y el mensaje flash del registro."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El detalle contiene la edición persistida y su aviso', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const html = pm.response.text();",
+                  "  pm.expect(html).to.include(pm.variables.get('marcaIncidenciaEditada'));",
+                  "  pm.expect(html).to.match(/registro-item__estado[^>]*>\\s*Atendida\\s*</i);",
+                  "  pm.expect(html).to.match(/<dt>Síntoma reportado<\\/dt>\\s*<dd>[^<]+<\\/dd>/);",
+                  "  pm.expect(html).not.to.match(/<dt>Síntoma reportado<\\/dt>\\s*<dd>Sin síntoma seleccionado<\\/dd>/);",
+                  "  pm.expect(html).to.include('Incidencia actualizada.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Abrir mantenimiento desde la incidencia editada",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mantenimientos/nuevo?incidenciaId={{incidenciaId}}",
+            "description": "Comprueba que el Administrador puede iniciar el registro desde la incidencia. Una clasificación reportada editada no crea un diagnóstico."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const html = pm.response.text();",
+                  "const csrf = html.match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
+                  "const equipo = html.match(/<input\\b[^>]*name=\"codigoQr\"[^>]*value=\"([^\"]+)\"/);",
+                  "pm.test('El asistente carga el equipo y conserva las cuatro secciones', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(csrf && csrf[1]).to.be.a('string').and.not.be.empty;",
+                  "  pm.expect(equipo && equipo[1]).to.eql(pm.variables.get('codigoQr'));",
+                  "  pm.expect(html).to.include('Secciones del mantenimiento');",
+                  "  pm.expect(html).not.to.match(/data-initial-falla=\"\\d+\"/);",
+                  "});",
+                  "pm.collectionVariables.set('csrfToken', csrf ? csrf[1] : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar una falla de sistema con evidencia",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "causa",
+                  "value": "SISTEMA_CONFIGURACION",
+                  "type": "text"
+                },
+                {
+                  "key": "resultado",
+                  "value": "FALLA_CONFIRMADA",
+                  "type": "text"
+                },
+                {
+                  "key": "evidencia",
+                  "value": "{{marcaIncidenciaEditada}} · error reproducido tras verificar la configuración",
+                  "type": "text"
+                },
+                {
+                  "key": "tipoFallaId",
+                  "value": "{{clasificacionEdicionId}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}/diagnostico",
+            "description": "Confirma explícitamente una falla de la incidencia de prueba con evidencia y un tipo válido del catálogo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Se guarda el diagnóstico y se redirige al detalle\", function () {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.include('/incidencias/' + pm.variables.get('incidenciaId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar la falla confirmada en el selector",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/mantenimientos/equipo?codigoQr={{codigoQr}}",
+            "description": "La falla confirmada aparece en la lista de opciones del equipo tras el diagnóstico técnico."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El selector devuelve la falla confirmada\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const evidencia = pm.variables.get('marcaIncidenciaEditada') + ' · error reproducido tras verificar la configuración';",
+                  "  const fallas = pm.response.json().fallas;",
+                  "  pm.expect(fallas.some(falla => falla.descripcion === evidencia)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar mantenimiento como Administrador",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "incidenciaOrigenId",
+                  "value": "{{incidenciaId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "codigoQr",
+                  "value": "{{codigoQr}}",
+                  "type": "text"
+                },
+                {
+                  "key": "tipo",
+                  "value": "preventivo",
+                  "type": "text"
+                },
+                {
+                  "key": "descripcion",
+                  "value": "{{marcaMantenimientoAdministrador}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/mantenimientos",
+            "description": "Guarda un preventivo del equipo con la cuenta de Administrador autenticada."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('marcaMantenimientoAdministrador', 'Preventivo de administrador Postman ' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const destino = pm.response.headers.get('Location') || '';",
+                  "const mantenimiento = destino.match(/\\/mantenimientos\\/\\d+$/);",
+                  "pm.test('El Administrador registra y abre el detalle del mantenimiento', function () {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(mantenimiento && mantenimiento[0]).to.be.a('string');",
+                  "});",
+                  "pm.collectionVariables.set('mantenimientoAdministradorRuta', mantenimiento ? mantenimiento[0] : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar mantenimiento y aviso de registro",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}{{mantenimientoAdministradorRuta}}",
+            "description": "Verifica el mantenimiento recién guardado y el aviso flash de confirmación."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El detalle contiene el preventivo del Administrador y su aviso', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const html = pm.response.text();",
+                  "  pm.expect(html).to.include(pm.variables.get('marcaMantenimientoAdministrador'));",
+                  "  pm.expect(html).to.include('Mantenimiento guardado.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar el cierre de la incidencia vinculada",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}",
+            "description": "Consulta la incidencia tras guardar el preventivo que la originó."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"La intervención vinculada deja la incidencia cerrada\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.text()).to.include(pm.variables.get('marcaIncidenciaEditada'));",
+                  "  pm.expect(pm.response.text()).to.match(/registro-item__estado[^>]*>\\s*Cerrada\\s*</i);",
+                  "});",
+                  "const csrf = pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
+                  "pm.test(\"La sesión recibe un token CSRF\", function () {",
+                  "  pm.expect(csrf && csrf[1]).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.collectionVariables.set('csrfToken', csrf ? csrf[1] : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Archivar la incidencia cerrada",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "motivo",
+                  "value": "Intervención verificada en la ejecución Postman.",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}/archivar",
+            "description": "Archiva la incidencia con motivo y conserva el historial."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El archivo se confirma con una redirección\", function () {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/incidencias(?:[/?]|$)/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Excluir la incidencia archivada del listado activo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/resultados?equipo={{criterioHistorial}}&estado=CERRADA&pagina=0",
+            "description": "Comprueba que la incidencia cerrada archivada desaparece de la vista operativa."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"La incidencia archivada queda fuera de activas\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.text()).not.to.include(pm.variables.get('marcaIncidenciaEditada'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar la incidencia en el listado de archivadas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/resultados?equipo={{criterioHistorial}}&archivo=archivadas&estado=CERRADA&pagina=0",
+            "description": "Busca el registro cerrado en el listado de archivadas."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"La incidencia permanece accesible desde archivadas\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.text()).to.include(pm.variables.get('marcaIncidenciaEditada'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar el detalle de la incidencia archivada",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/{{incidenciaId}}",
+            "description": "Comprueba el acceso directo al detalle, el estado y que el motivo quede visible."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El detalle archivado conserva el reporte y el motivo\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.text()).to.include(pm.variables.get('marcaIncidenciaEditada'));",
+                  "  pm.expect(pm.response.text()).to.match(/registro-item__estado[^>]*>\\s*Archivada\\s*</i);",
+                  "  pm.expect(pm.response.text()).to.include('Intervención verificada en la ejecución Postman.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar la incidencia archivada en la ficha del equipo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/equipos/{{codigoQr}}",
+            "description": "Comprueba que el archivo conserva la cronología técnica del equipo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"La cronología conserva la incidencia y su intervención\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.text()).to.include(pm.variables.get('marcaIncidenciaEditada'));",
+                  "  pm.expect(pm.response.text()).to.include(pm.variables.get('marcaMantenimientoAdministrador'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar incidencia para atención sin falla",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "codigoQr",
+                  "value": "{{codigoQr}}",
+                  "type": "text"
+                },
+                {
+                  "key": "descripcion",
+                  "value": "{{marcaIncidenciaSinFalla}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/incidencias",
+            "description": "Crea un reporte para verificar una acción humana y su solución."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('marcaIncidenciaSinFalla', 'El estudiante desconectó a propósito el cable USB del teclado. Postman ' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"La observación de teclado queda registrada\", function () {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/incidencias$/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Localizar el reporte para diagnóstico",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/resultados?equipo={{criterioHistorial}}&estado=REGISTRADA&pagina=0",
+            "description": "Obtiene el identificador del reporte sintético que se atenderá."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const marca = pm.variables.get('marcaIncidenciaSinFalla');",
+                  "const fila = (pm.response.text().match(/<article\\b[\\s\\S]*?<\\/article>/g) || []).find(articulo => articulo.includes(marca));",
+                  "const enlace = fila && fila.match(/href=\"[^\"]*\\/incidencias\\/(\\d+)(?:[?\"])/);",
+                  "pm.test(\"Se puede localizar el nuevo reporte\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(enlace && enlace[1]).to.match(/^\\d+$/);",
+                  "});",
+                  "pm.collectionVariables.set('incidenciaSinFallaId', enlace ? enlace[1] : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar la sugerencia para una desconexión",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/{{incidenciaSinFallaId}}",
+            "description": "Comprueba que la descripción orienta al técnico antes del diagnóstico."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('La sugerencia propone comprobar una acción humana y conserva la causa por determinar', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const html = pm.response.text();",
+                  "  pm.expect(html).to.match(/<dt[^>]*>\\s*Causa\\s*<\\/dt>\\s*<dd[^>]*>\\s*Por determinar\\s*<\\/dd>/);",
+                  "  pm.expect(html).to.match(/<strong>Sugerencia<\\/strong>\\s*<span[^>]*>\\s*Acción humana\\s*<\\/span>/);",
+                  "  pm.expect(html).to.include('Comprueba si hubo una desconexión manual');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resolver una incidencia sin falla comprobada",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "causa",
+                  "value": "ACCION_HUMANA",
+                  "type": "text"
+                },
+                {
+                  "key": "resultado",
+                  "value": "SIN_FALLA_COMPROBADA",
+                  "type": "text"
+                },
+                {
+                  "key": "evidencia",
+                  "value": "El teclado respondió al conectar el cable USB.",
+                  "type": "text"
+                },
+                {
+                  "key": "accion",
+                  "value": "Se conectó el cable y se verificaron las teclas.",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/incidencias/{{incidenciaSinFallaId}}/diagnostico",
+            "description": "Registra una acción humana con evidencia y solución comprobada."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El diagnóstico devuelve el detalle de la incidencia\", function () {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.include('/incidencias/' + pm.variables.get('incidenciaSinFallaId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprobar el cierre sin falla y la causa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/{{incidenciaSinFallaId}}",
+            "description": "Comprueba la causa, la conclusión y el cierre por atención."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El detalle contiene la evidencia y muestra el cierre\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.text()).to.match(/registro-item__estado[^>]*>\\s*Cerrada\\s*</i);",
+                  "  pm.expect(pm.response.text()).to.include(\"El teclado respondió al conectar el cable USB.\");",
+                  "  pm.expect(pm.response.text()).to.include(\"Se conectó el cable y se verificaron las teclas.\");",
+                  "  pm.expect(pm.response.text()).to.match(/<dt[^>]*>\\s*Causa\\s*<\\/dt>\\s*<dd[^>]*>\\s*Acción humana\\s*<\\/dd>/);",
+                  "  pm.expect(pm.response.text()).to.match(/<dt[^>]*>\\s*Resultado\\s*<\\/dt>\\s*<dd[^>]*>\\s*Sin falla comprobada\\s*<\\/dd>/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filtrar el historial por acción humana",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/incidencias/resultados?equipo={{criterioHistorial}}&estado=CERRADA&pagina=0&causa=ACCION_HUMANA",
+            "description": "Comprueba que la causa confirmada puede consultarse como filtro."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El listado por causa incluye la incidencia resuelta\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.text()).to.include(pm.variables.get('marcaIncidenciaSinFalla'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprobar que la atención sin falla queda fuera del selector",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/mantenimientos/equipo?codigoQr={{codigoQr}}",
+            "description": "Comprueba que la solución de una desconexión no se ofrece como falla para correctivos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El selector conserva fallas confirmadas y omite la incidencia comprobada sin falla\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const fallas = pm.response.json().fallas;",
+                  "  pm.expect(fallas.some(falla => falla.descripcion === pm.variables.get('marcaIncidenciaSinFalla'))).to.eql(false);",
+                  "  pm.expect(fallas.some(falla => falla.descripcion === \"El teclado respondió al conectar el cable USB.\")).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

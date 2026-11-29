@@ -34,8 +34,8 @@ class ReporteIntegracionTest extends BaseIntegracion {
         for (int indice = 0; indice < 21; indice++) {
             String codigo = "QR-PAGINA-%02d".formatted(indice);
             Computadora equipo = computadoras.saveAndFlush(new Computadora(codigo, "SERIE-PAGINA-%02d".formatted(indice), "HP", "Mini", computadora.getUbicacion(), EstadoComputadora.OPERATIVA));
-            servicio.registrar(reportante.getId(), equipo.getCodigoQr(), "Primer caso", tipoFallaId);
-            servicio.registrar(reportante.getId(), equipo.getCodigoQr(), "Segundo caso", tipoFallaId);
+            confirmarFalla(servicio.registrar(reportante.getId(), equipo.getCodigoQr(), "Primer caso", tipoFallaId).id(), tipoFallaId);
+            confirmarFalla(servicio.registrar(reportante.getId(), equipo.getCodigoQr(), "Segundo caso", tipoFallaId).id(), tipoFallaId);
         }
 
         var primera = mockMvc.perform(get("/reportes")
@@ -43,7 +43,7 @@ class ReporteIntegracionTest extends BaseIntegracion {
                         .param("hasta", hoy.toString())
                         .param("tipoFallaId", tipoFallaId.toString()))
                 .andExpect(status().isOk()).andReturn();
-        String contenidoPrimera = primera.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String contenidoPrimera = seccionRecurrencias(primera.getResponse().getContentAsString(StandardCharsets.UTF_8));
         assertEquals(21L, primera.getModelAndView().getModel().get("cantidadPatrones"));
         assertEquals(21L, primera.getModelAndView().getModel().get("equiposAfectados"));
         assertEquals(42L, primera.getModelAndView().getModel().get("cantidadEventos"));
@@ -62,7 +62,7 @@ class ReporteIntegracionTest extends BaseIntegracion {
                         .param("tipoFallaId", tipoFallaId.toString())
                         .param("pagina", "1"))
                 .andExpect(status().isOk()).andReturn();
-        String contenidoSegunda = segunda.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String contenidoSegunda = seccionRecurrencias(segunda.getResponse().getContentAsString(StandardCharsets.UTF_8));
         assertEquals(21L, segunda.getModelAndView().getModel().get("cantidadPatrones"));
         assertEquals(42L, segunda.getModelAndView().getModel().get("cantidadEventos"));
         assertTrue(contenidoSegunda.contains("QR-PAGINA-20"));
@@ -95,9 +95,14 @@ class ReporteIntegracionTest extends BaseIntegracion {
         Integer otroTipoFallaId = catalogo.get(1).getId();
         LocalDate hoy = LocalDate.now(java.time.ZoneId.of("America/Lima"));
 
-        servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Primer caso.", tipoFallaId);
-        servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Segundo caso.", tipoFallaId);
-        servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Falla de otro tipo.", otroTipoFallaId);
+        confirmarFalla(servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Primer caso.", tipoFallaId).id(), tipoFallaId);
+        confirmarFalla(servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Segundo caso.", tipoFallaId).id(), tipoFallaId);
+        confirmarFalla(servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Falla de otro tipo.", otroTipoFallaId).id(), otroTipoFallaId);
+        int incidenciaHistorica = servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Reporte histórico.", tipoFallaId).id();
+        jdbcTemplate.update("""
+                INSERT INTO falla (incidencia_id, tipo_falla_id, descripcion_tecnica, fecha_registro)
+                VALUES (?, ?, 'Tipo declarado sin diagnóstico', LOCALTIMESTAMP)
+                """, incidenciaHistorica, tipoFallaId);
 
         List<FallaRecurrenteDto> recurrencias = servicioReportes.consultarRecurrencias(
                 hoy.minusDays(29), hoy, computadora.getCodigoQr(), tipoFallaId);
@@ -107,7 +112,10 @@ class ReporteIntegracionTest extends BaseIntegracion {
         assertEquals(computadora.getCodigoQr(), recurrencias.getFirst().codigoQr());
         assertTrue(servicioReportes.consultarRecurrencias(
                 hoy.minusDays(29), hoy, computadora.getCodigoQr(), otroTipoFallaId).isEmpty());
-        assertEquals(3, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM falla", Integer.class));
+        assertEquals(4, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM falla", Integer.class));
+        assertEquals(2, jdbcTemplate.queryForObject(
+                "SELECT frecuencia FROM vw_fallas_recurrentes WHERE codigo_qr = ? AND tipo_falla = ?",
+                Integer.class, computadora.getCodigoQr(), catalogo.getFirst().getNombre()));
         mockMvc.perform(get("/reportes")
                         .param("desde", hoy.minusDays(29).toString())
                         .param("hasta", hoy.toString())
@@ -122,8 +130,8 @@ class ReporteIntegracionTest extends BaseIntegracion {
     void exportaRecurrenciasFiltradasEnCsvExcelYPdfDesdeLaWeb() throws Exception {
         Integer tipoFallaId = tiposFalla.findAllByOrderByCategoria_NombreAscNombreAsc().getFirst().getId();
         LocalDate hoy = LocalDate.now(java.time.ZoneId.of("America/Lima"));
-        servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Primer caso de exportación.", tipoFallaId);
-        servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Segundo caso de exportación.", tipoFallaId);
+        confirmarFalla(servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Primer caso de exportación.", tipoFallaId).id(), tipoFallaId);
+        confirmarFalla(servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Segundo caso de exportación.", tipoFallaId).id(), tipoFallaId);
 
         org.springframework.mock.web.MockHttpServletResponse csv = mockMvc.perform(get("/reportes/exportar/csv")
                         .param("desde", hoy.minusDays(29).toString())
@@ -204,4 +212,8 @@ class ReporteIntegracionTest extends BaseIntegracion {
         }
     }
 
+    private String seccionRecurrencias(String html) {
+        int inicio = html.indexOf("aria-labelledby=\"titulo-recurrencias\"");
+        return html.substring(inicio, html.indexOf("</section>", inicio));
+    }
 }

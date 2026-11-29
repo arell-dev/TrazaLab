@@ -9,7 +9,8 @@ public class MantenimientoForm {
     @Size(max = 100, message = "El código QR no puede superar 100 caracteres.")
     private String codigoQr;
 
-    @Pattern(regexp = "|preventivo|correctivo", message = "Selecciona el tipo de mantenimiento.")
+    @NotBlank(message = "Selecciona el tipo de mantenimiento.")
+    @Pattern(regexp = "|preventivo|correctivo", message = "Selecciona un tipo de mantenimiento válido.")
     private String tipo = "preventivo";
 
     private Integer fallaId;
@@ -18,10 +19,19 @@ public class MantenimientoForm {
     @Size(max = 1000, message = "La descripción no puede superar 1000 caracteres.")
     private String descripcion;
 
+    @Pattern(regexp = "|intervenido|instalado|reemplazado|retirado", message = "Selecciona una acción válida para el componente.")
     private String accionComponente;
+
+    @Size(max = 80, message = "La serie del componente instalado no puede superar 80 caracteres.")
     private String serieComponenteActual;
+
+    @Size(max = 100, message = "El nombre del componente no puede superar 100 caracteres.")
     private String nombreComponenteNuevo;
+
+    @Size(max = 60, message = "El tipo de componente no puede superar 60 caracteres.")
     private String tipoComponenteNuevo;
+
+    @Size(max = 80, message = "La serie del componente nuevo no puede superar 80 caracteres.")
     private String serieComponenteNuevo;
 
     public String getCodigoQr() {

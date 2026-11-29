@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments/head :: head(${titulo})}"></head>
+
+<body>
+  <div class="app-layout">
+    <div th:replace="~{fragments/sidebar :: sidebar(${seccion})}"></div>
+    <div class="app-main">
+      <div th:replace="~{fragments/header :: header}"></div>
+      <main class="container-fluid app-content app-content--narrow">
+        <a class="flujo-regresar d-inline-flex align-items-center gap-2 text-decoration-none mb-4"
+          th:href="${paginaFiltro == 0 and equipoFiltro.isEmpty() and estadoFiltro.isEmpty() and causaFiltro.isEmpty() and archivoFiltro == 'activas'} ? @{/incidencias} : @{/incidencias(equipo=${equipoFiltro}, estado=${estadoFiltro}, causa=${causaFiltro}, archivo=${archivoFiltro}, pagina=${paginaFiltro})}">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#anterior"></use></svg>Volver
+        </a>
+        <header class="flujo-pagina-encabezado">
+          <div class="flujo-encabezado mb-0">
+            <span class="flujo-encabezado__icono" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#incidencia"></use></svg></span>
+            <h1>Incidencia <span th:text="|#${incidencia.id}|">#1</span></h1>
+          </div>
+        </header>
+        <section class="flujo-panel flujo-detalle" aria-labelledby="titulo-detalle-incidencia">
+          <div class="flujo-panel__cabecera">
+            <h2 class="h5" id="titulo-detalle-incidencia">
+              <a class="flujo-detalle__enlace-equipo" th:if="${puedeGestionarEquipos}"
+                th:href="@{/equipos/{codigoQr}(codigoQr=${incidencia.codigoQr})}" th:text="${incidencia.codigoQr}">PC-001</a>
+              <span th:unless="${puedeGestionarEquipos}" th:text="${incidencia.codigoQr}">PC-001</span>
+            </h2>
+            <div class="d-flex flex-wrap gap-2">
+              <th:block th:replace="~{fragments/etiqueta-registro :: estado(${incidencia.estado})}"></th:block>
+              <span th:if="${incidencia.archivada}"><th:block th:replace="~{fragments/etiqueta-registro :: estado('archivada')}"></th:block></span>
+            </div>
+          </div>
+          <dl class="flujo-detalle__datos">
+            <dt>Reporte</dt><dd class="text-break" th:text="${incidencia.descripcion}">Descripción</dd>
+            <dt>Síntoma reportado</dt><dd th:text="${incidencia.tipoFalla == 'Otro' and !#strings.isEmpty(incidencia.detalleClasificacionPersonalizada) ? 'Otro: ' + incidencia.detalleClasificacionPersonalizada : (incidencia.tipoFalla ?: 'Sin síntoma seleccionado')}">Síntoma</dd>
+            <dt>Reportante</dt><dd th:text="${incidencia.reportante}">Reportante</dd>
+            <dt>Fecha</dt><dd><time th:datetime="${incidencia.fechaRegistro}" th:text="${#temporals.format(incidencia.fechaRegistro, 'dd/MM/yyyy · HH:mm')}">Fecha</time></dd>
+            <th:block th:if="${incidencia.archivada}">
+              <dt>Archivo</dt>
+              <dd>
+                <span th:text="${incidencia.archivadaPor}">Responsable</span> ·
+                <time th:datetime="${incidencia.fechaArchivo}" th:text="${#temporals.format(incidencia.fechaArchivo, 'dd/MM/yyyy · HH:mm')}">Fecha</time>
+                <p class="text-break mb-0" th:text="${incidencia.motivoArchivo}">Motivo</p>
+              </dd>
+            </th:block>
+          </dl>
+          <th:block th:replace="~{incidencias/diagnostico :: diagnostico}"></th:block>
+          <section class="flujo-detalle__seccion" aria-labelledby="titulo-mantenimientos-vinculados">
+            <h2 class="h6 mb-2" id="titulo-mantenimientos-vinculados">Mantenimientos vinculados</h2>
+            <p class="text-body-secondary mb-0" th:if="${incidencia.mantenimientos.isEmpty()}">No hay mantenimientos vinculados.</p>
+            <ul class="list-group list-group-flush mb-0" th:if="${!incidencia.mantenimientos.isEmpty()}">
+              <li class="list-group-item px-0" th:each="mantenimiento : ${incidencia.mantenimientos}">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  <a class="mantenimiento-vinculado__enlace" th:if="${puedeRegistrarMantenimiento}"
+                    th:href="@{/mantenimientos/{id}(id=${mantenimiento.id})}"
+                    th:attr="aria-label=|Abrir detalle del mantenimiento #${mantenimiento.id}|">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#herramienta"></use></svg>
+                    <span th:text="|Mantenimiento #${mantenimiento.id}|">Mantenimiento #1</span>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#siguiente"></use></svg>
+                  </a>
+                  <strong th:unless="${puedeRegistrarMantenimiento}" th:text="|Mantenimiento #${mantenimiento.id}|">Mantenimiento #1</strong>
+                  <th:block th:replace="~{fragments/etiqueta-registro :: estado(${mantenimiento.tipo})}"></th:block>
+                  <time class="small text-body-secondary" th:datetime="${mantenimiento.fecha}" th:text="${#temporals.format(mantenimiento.fecha, 'dd/MM/yyyy · HH:mm')}">Fecha</time>
+                </div>
+                <p class="text-break mb-0" th:text="${mantenimiento.descripcion}">Trabajo realizado</p>
+              </li>
+            </ul>
+          </section>
+          <div class="flujo-detalle__acciones" th:if="${puedeGestionarEquipos or (puedeRegistrarMantenimiento and !incidencia.archivada)}">
+            <div class="flujo-detalle__acciones-secundarias">
+              <a class="btn btn-outline-secondary equipo-accion flujo-detalle__boton" th:if="${puedeGestionarEquipos}" th:href="@{/equipos/{codigoQr}(codigoQr=${incidencia.codigoQr})}">
+                <span class="material-symbols-outlined" aria-hidden="true">desktop_windows</span>
+                Ficha del equipo
+              </a>
+              <a class="btn btn-outline-secondary equipo-accion flujo-detalle__boton" th:if="${puedeRegistrarMantenimiento and !incidencia.archivada}" th:href="@{/incidencias/{id}/editar(id=${incidencia.id})}">
+                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                Editar incidencia
+              </a>
+            </div>
+            <th:block th:if="${puedeRegistrarMantenimiento and !incidencia.archivada}">
+              <a class="btn btn-primary equipo-accion flujo-detalle__boton flujo-detalle__accion-principal" th:href="@{/mantenimientos/nuevo(incidenciaId=${incidencia.id})}">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#herramienta"></use></svg>
+                Registrar mantenimiento
+              </a>
+            </th:block>
+          </div>
+          <th:block th:if="${puedeRegistrarMantenimiento and (incidencia.archivada or incidencia.estado != 'CERRADA')}">
+            <th:block th:object="${archivoForm}">
+              <div class="flujo-detalle__seccion" th:if="${#fields.hasGlobalErrors()}">
+                <div th:replace="~{fragments/validacion :: general}"></div>
+              </div>
+            </th:block>
+          </th:block>
+          <section class="flujo-detalle__archivo" aria-labelledby="titulo-archivo-incidencia" th:if="${puedeRegistrarMantenimiento and !incidencia.archivada and incidencia.estado == 'CERRADA'}">
+            <div>
+              <h2 class="h6 mb-1" id="titulo-archivo-incidencia">Archivo de la incidencia</h2>
+              <p class="small text-body-secondary mb-0">La incidencia seguirá disponible en el historial y en la ficha del equipo.</p>
+            </div>
+            <button class="btn btn-outline-danger flujo-detalle__boton" type="button" data-bs-toggle="modal" data-bs-target="#modal-archivo">Archivar incidencia</button>
+            <div class="modal fade" id="modal-archivo" tabindex="-1" aria-labelledby="titulo-modal-archivo" aria-hidden="true"
+              th:object="${archivoForm}" th:attr="data-abrir-modal=${#fields.hasAnyErrors()}">
+              <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content">
+                  <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="titulo-modal-archivo">Archivar incidencia</h2>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                  </div>
+              <form method="post" data-validacion-formulario aria-labelledby="titulo-modal-archivo" th:object="${archivoForm}" th:action="@{/incidencias/{id}/archivar(id=${incidencia.id})}">
+                <div class="modal-body">
+                <div th:replace="~{fragments/validacion :: general}"></div>
+                <label class="form-label" for="motivo-archivo">Motivo del archivo</label>
+                <textarea class="form-control" id="motivo-archivo" th:field="*{motivo}" th:errorclass="is-invalid" rows="2" maxlength="500"
+                  aria-describedby="archivo-ayuda" data-mensaje-requerido="Ingresa el motivo del archivo." required></textarea>
+                <p th:replace="~{fragments/validacion :: campo('motivo-archivo', 'motivo')}"></p>
+                <p class="form-text" id="archivo-ayuda">La incidencia seguirá disponible en el historial y en la ficha del equipo.</p>
+                </div>
+                <div class="modal-footer">
+                  <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button>
+                  <button class="btn btn-primary" type="submit">Confirmar archivo</button>
+                </div>
+              </form>
+                </div>
+              </div>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+  <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+  <script type="module" th:if="${puedeRegistrarMantenimiento and !incidencia.archivada}" th:src="@{/js/incidencias/diagnostico.js}"></script>
+</body>
+
+</html>

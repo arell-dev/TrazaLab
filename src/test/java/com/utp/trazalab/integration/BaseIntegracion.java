@@ -5,10 +5,14 @@ import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import javax.sql.DataSource;
+import com.utp.trazalab.trazabilidad.model.CausaIncidencia;
 import com.utp.trazalab.trazabilidad.model.EstadoComputadora;
 import com.utp.trazalab.trazabilidad.model.EstadoIncidencia;
+import com.utp.trazalab.trazabilidad.model.ResultadoDiagnostico;
 import com.utp.trazalab.trazabilidad.model.Computadora;
 import com.utp.trazalab.trazabilidad.model.Incidencia;
+import com.utp.trazalab.trazabilidad.model.TipoFalla;
+import com.utp.trazalab.trazabilidad.dto.IncidenciaRegistradaDto;
 import com.utp.trazalab.usuarios.model.Rol;
 import com.utp.trazalab.trazabilidad.model.Sede;
 import com.utp.trazalab.trazabilidad.model.Ubicacion;
@@ -24,7 +28,6 @@ import com.utp.trazalab.usuarios.repository.UsuarioRepository;
 import com.utp.trazalab.trazabilidad.service.RegistroIncidencia;
 import com.utp.trazalab.trazabilidad.service.MantenimientoService;
 import com.utp.trazalab.reportes.service.ReporteService;
-import com.utp.trazalab.usuarios.service.UsuarioService;
 import com.utp.trazalab.trazabilidad.service.HistorialService;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,7 +77,6 @@ abstract class BaseIntegracion {
     @Autowired TipoFallaRepository tiposFalla;
     @Autowired MantenimientoService servicioMantenimiento;
     @Autowired ReporteService servicioReportes;
-    @Autowired UsuarioService servicioUsuarios;
     @Autowired HistorialService servicioHistorialTecnico;
     @Autowired PasswordEncoder codificadorContrasenas;
     @Autowired JdbcTemplate jdbcTemplate;
@@ -113,20 +115,40 @@ abstract class BaseIntegracion {
 
     void guardarIncidencias(int cantidad) {
         Instant fechaCompartida = Instant.parse("2026-11-05T12:00:00Z");
+        TipoFalla clasificacion = tipoFallaPredeterminado();
         for (int numero = 1; numero <= cantidad; numero++) {
             incidencias.saveAndFlush(new Incidencia(
                     computadora,
                     reportante,
                     "Falla número " + numero,
                     fechaCompartida,
-                    EstadoIncidencia.REGISTRADA));
+                    EstadoIncidencia.REGISTRADA,
+                    clasificacion));
         }
+    }
+
+    IncidenciaRegistradaDto registrarConClasificacionPredeterminada(String descripcion) {
+        return servicio.registrar(
+                reportante.getId(), computadora.getCodigoQr(), descripcion, tipoFallaPredeterminado().getId());
+    }
+
+    TipoFalla tipoFallaPredeterminado() {
+        return tiposFalla.findAllByOrderByCategoria_NombreAscNombreAsc().getFirst();
+    }
+
+    Integer confirmarFalla(Integer incidenciaId, Integer tipoFallaId) {
+        servicio.diagnosticar(incidenciaId, tecnico.getId(), CausaIncidencia.COMPONENTE,
+                ResultadoDiagnostico.FALLA_CONFIRMADA, "La prueba técnica reprodujo el problema.", null, tipoFallaId, null);
+        incidencias.flush();
+        return jdbcTemplate.queryForObject("SELECT falla_id FROM falla WHERE incidencia_id = ? AND tipo_falla_id = ?",
+                Integer.class, incidenciaId, tipoFallaId);
     }
 
     void guardarIncidenciasJdbc(int cantidad) {
         String sql = "insert into incidencia "
-                + "(computadora_id, usuario_id, descripcion, fecha_registro, estado) "
-                + "values (?, ?, ?, ?, ?)";
+                + "(computadora_id, usuario_id, descripcion, fecha_registro, estado, tipo_falla_reportada_id) "
+                + "values (?, ?, ?, ?, ?, ?)";
+        Integer tipoFallaId = tipoFallaPredeterminado().getId();
         String descripcionBase = "x".repeat(440);
         Timestamp fecha = Timestamp.from(Instant.parse("2026-11-05T12:00:00Z"));
 
@@ -138,6 +160,7 @@ abstract class BaseIntegracion {
                 statement.setString(3, "Incidencia sintética " + indice + " " + descripcionBase);
                 statement.setTimestamp(4, fecha);
                 statement.setString(5, "registrada");
+                statement.setInt(6, tipoFallaId);
             }
 
             @Override

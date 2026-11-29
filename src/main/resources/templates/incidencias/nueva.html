@@ -17,15 +17,16 @@
                 </a>
 
                 <div class="flujo-encabezado">
-                    <span class="flujo-encabezado__icono material-symbols-outlined" aria-hidden="true">report_problem</span>
+                    <span class="flujo-encabezado__icono" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="/images/iconos-tecnicos.svg#incidencia"></use></svg></span>
                     <h1>Registrar incidencia</h1>
                 </div>
 
                 <section class="card app-card flujo-panel" aria-label="Registro de incidencia">
                     <form id="formulario-incidencia" class="incidencia-formulario" th:action="@{/incidencias}" th:object="${registroIncidencia}"
-                        th:attr="data-initial-step=${#fields.hasErrors('descripcion') ? 2 : 1}, data-equipo-historial-url=@{/api/computadoras/historial}"
-                        method="post" novalidate>
-                        <div class="alert alert-danger m-4 mb-0" role="alert" th:if="${#fields.hasGlobalErrors()}">
+                        th:attr="data-equipo-url=@{/api/computadoras/verificacion}, data-equipo-historial-url=${puedeGestionarEquipos ? '/api/computadoras/historial' : ''}, data-qr-invalido=${#fields.hasErrors('codigoQr')}"
+                        method="post" data-validacion-formulario novalidate>
+                        <input type="hidden" th:field="*{codigoQr}">
+                        <div class="alert alert-danger m-4 mb-0" role="alert" tabindex="-1" data-error-general th:if="${#fields.hasGlobalErrors()}">
                             <p class="mb-1" th:each="error : ${#fields.globalErrors()}" th:text="${error}">Error</p>
                         </div>
 
@@ -49,35 +50,69 @@
                                 <div class="col-12 col-xl-7">
                                     <section data-step-panel="1" aria-labelledby="titulo-paso-equipo">
                                         <span class="incidencia-paso__numero">PASO 01 · EQUIPO</span>
-                                        <h2 class="h4 mb-2" id="titulo-paso-equipo" tabindex="-1"><span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>Identifica y revisa el equipo</h2>
-                                        <p class="text-body-secondary mb-4">Valida el código QR para consultar la computadora y sus incidencias recientes antes de reportar.</p>
-
-                                        <label class="form-label" for="codigoQr">Código QR del equipo</label>
-                                        <input class="form-control form-control-lg" id="codigoQr" type="text"
-                                            th:field="*{codigoQr}" maxlength="100" autocomplete="off" placeholder="PC-001"
-                                            th:classappend="${#fields.hasErrors('codigoQr')} ? 'is-invalid'" required>
-                                        <div class="invalid-feedback" th:errors="*{codigoQr}">Código QR inválido</div>
-                                        <p class="form-text mb-0 mt-2" data-equipo-cargando role="status" hidden>
-                                            Consultando el equipo y sus incidencias recientes...
-                                        </p>
+                                        <h2 class="h4 mb-3" id="titulo-paso-equipo" tabindex="-1"><span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>Identifica el equipo</h2>
+                                        <div th:replace="~{fragments/selector-equipo :: selector}"></div>
+                                        <p th:replace="~{fragments/validacion :: campo('busqueda-equipo','codigoQr')}"></p>
                                         <div class="alert alert-danger mt-3 mb-0 py-2" data-equipo-error role="alert" hidden></div>
                                     </section>
 
                                     <section data-step-panel="2" aria-labelledby="titulo-paso-incidencia" hidden>
                                         <span class="incidencia-paso__numero">PASO 02 · DESCRIPCIÓN</span>
-                                        <h2 class="h4 mb-2" id="titulo-paso-incidencia" tabindex="-1"><span class="material-symbols-outlined" aria-hidden="true">edit_note</span>Describe la incidencia técnica</h2>
-                                        <p class="text-body-secondary mb-4">Registra lo que observaste. La revisión técnica y el mantenimiento se documentan después en sus propios flujos.</p>
+                                        <h2 class="h4 mb-2" id="titulo-paso-incidencia" tabindex="-1">Describe lo observado</h2>
 
-                                        <div class="mb-4">
-                                            <label class="form-label" for="tipoFallaId">Tipo de falla reportada <span class="text-body-secondary">(opcional)</span></label>
-                                            <select class="form-select" id="tipoFallaId" th:field="*{tipoFallaId}">
-                                                <option value="">Sin clasificar</option>
-                                                <option th:each="tipo : ${tiposFalla}" th:value="${tipo.id()}"
-                                                    th:text="|${tipo.categoria()} · ${tipo.nombre()}|">Tipo de falla</option>
+                                        <div class="mb-3">
+                                            <label class="form-label" for="categoriaSintoma">Categoría general <span class="text-body-secondary">(obligatoria)</span></label>
+                                            <select class="form-select" id="categoriaSintoma" required data-categoria-sintoma
+                                                aria-describedby="ayuda-categoria-sintoma"
+                                                data-mensaje-requerido="Selecciona una categoría para el síntoma reportado.">
+                                                <option value="" disabled selected>Selecciona una categoría</option>
+                                                <option th:each="grupo : ${tiposFallaPorCategoria}" th:value="${grupo.key}"
+                                                    th:text="${grupo.key}">Categoría</option>
                                             </select>
+                                            <p class="invalid-feedback" id="categoriaSintoma-error" data-error-campo="categoriaSintoma">
+                                                Selecciona una categoría general.
+                                            </p>
+                                            <p class="form-text mb-0" id="ayuda-categoria-sintoma">Primero elige el grupo que mejor describa lo observado.</p>
                                         </div>
 
-                                        <div>
+                                        <div class="mb-4 selector-sintoma" data-selector-sintoma>
+                                            <label class="form-label" for="busquedaSintoma">Síntoma específico <span class="text-body-secondary">(obligatorio)</span></label>
+                                            <p class="form-text" id="ayuda-busqueda-sintoma">Al elegir una categoría aparecerán sus síntomas. Escribe para filtrar y selecciona una opción.</p>
+                                            <div class="selector-sintoma__control">
+                                                <input class="form-control" id="busquedaSintoma" type="search"
+                                                    autocomplete="off" placeholder="Selecciona primero una categoría" disabled
+                                                    data-busqueda-sintoma role="combobox" aria-autocomplete="list"
+                                                    aria-haspopup="listbox" aria-expanded="false" aria-controls="opcionesSintoma"
+                                                    aria-describedby="ayuda-busqueda-sintoma"
+                                                    data-mensaje-requerido="Selecciona un síntoma de la lista."
+                                                    data-mensaje-sintoma-invalido="Selecciona un síntoma de las sugerencias."
+                                                    th:classappend="${#fields.hasErrors('tipoFallaId')} ? 'is-invalid'">
+                                                <ul class="selector-sintoma__sugerencias" id="opcionesSintoma"
+                                                    role="listbox" aria-label="Síntomas de la categoría seleccionada"
+                                                    data-opciones-sintoma hidden></ul>
+                                            </div>
+                                            <p th:replace="~{fragments/validacion :: campo('busquedaSintoma','tipoFallaId')}"></p>
+                                            <template id="catalogoSintomas">
+                                                <th:block th:each="grupo : ${tiposFallaPorCategoria}">
+                                                    <span th:each="tipo : ${grupo.value}" th:text="${tipo.nombre()}"
+                                                        th:attr="data-categoria=${tipo.categoria()},data-sintoma-id=${tipo.id()},data-sintoma-otro=${tipo.categoria() == 'Otros' and tipo.nombre() == 'Otro'}">
+                                                        Síntoma
+                                                    </span>
+                                                </th:block>
+                                            </template>
+                                            <input type="hidden" th:field="*{tipoFallaId}" data-clasificacion-sintoma>
+                                        </div>
+
+                                        <div class="mb-4" data-sintoma-personalizado hidden>
+                                            <label class="form-label" for="detalleClasificacionPersonalizada">Describe el otro síntoma</label>
+                                            <input class="form-control" id="detalleClasificacionPersonalizada"
+                                                th:field="*{detalleClasificacionPersonalizada}" type="text" maxlength="160"
+                                                data-detalle-sintoma data-mensaje-requerido="Describe el síntoma para la opción Otro."
+                                                disabled th:classappend="${#fields.hasErrors('detalleClasificacionPersonalizada')} ? 'is-invalid'">
+                                            <p th:replace="~{fragments/validacion :: campo('detalleClasificacionPersonalizada','detalleClasificacionPersonalizada')}"></p>
+                                        </div>
+
+                                        <div data-grupo-caracteres>
                                             <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
                                                 <label class="form-label mb-0" for="descripcion">Descripción de lo observado</label>
                                                 <span class="small text-body-secondary text-nowrap">
@@ -87,23 +122,24 @@
                                             <textarea class="form-control" id="descripcion" th:field="*{descripcion}"
                                                 rows="6" maxlength="500" data-caracteres-maximos="500"
                                                 placeholder="Indica qué ocurrió, cuándo sucede y qué comportamiento observaste."
-                                                th:classappend="${#fields.hasErrors('descripcion')} ? 'is-invalid'" required></textarea>
-                                            <div class="invalid-feedback" th:errors="*{descripcion}">Descripción inválida</div>
+                                                th:classappend="${#fields.hasErrors('descripcion')} ? 'is-invalid'"
+                                                data-mensaje-requerido="Describe lo observado." required></textarea>
+                                            <p th:replace="~{fragments/validacion :: campo('descripcion','descripcion')}"></p>
                                         </div>
                                     </section>
 
                                     <section data-step-panel="3" aria-labelledby="titulo-paso-confirmacion" hidden>
                                         <span class="incidencia-paso__numero">PASO 03 · CONFIRMACIÓN</span>
                                         <h2 class="h4 mb-2" id="titulo-paso-confirmacion" tabindex="-1"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>Revisa antes de guardar</h2>
-                                        <p class="text-body-secondary mb-4">El reporte quedará asociado al equipo y se guardará con el estado inicial «Registrada».</p>
+                                        <p class="text-body-secondary mb-4">Confirma los datos antes de guardar.</p>
 
                                         <dl class="incidencia-resumen row g-3 mb-0">
                                             <dt class="col-sm-4">Equipo</dt>
                                             <dd class="col-sm-8 mb-0 text-break" data-resumen-equipo>—</dd>
                                             <dt class="col-sm-4">Ubicación</dt>
                                             <dd class="col-sm-8 mb-0 text-break" data-resumen-ubicacion>—</dd>
-                                            <dt class="col-sm-4">Tipo reportado</dt>
-                                            <dd class="col-sm-8 mb-0" data-resumen-tipo>—</dd>
+                                            <dt class="col-sm-4">Síntoma reportado</dt>
+                                            <dd class="col-sm-8 mb-0 text-break" data-resumen-tipo>—</dd>
                                             <dt class="col-sm-4">Descripción</dt>
                                             <dd class="col-sm-8 mb-0 text-break" data-resumen-descripcion>—</dd>
                                             <dt class="col-sm-4">Estado inicial</dt>
@@ -132,12 +168,12 @@
                                             </dl>
                                         </div>
 
-                                        <div class="card-header d-flex align-items-center justify-content-between gap-2">
+                                        <div class="card-header d-flex align-items-center justify-content-between gap-2" th:if="${puedeGestionarEquipos}">
                                             <h3 class="h6 mb-0">Incidencias recientes</h3>
                                             <span class="small text-body-secondary">Últimos 5 registros</span>
                                         </div>
-                                        <ol class="list-group list-group-flush" data-equipo-historial></ol>
-                                        <p class="small text-body-secondary p-3 mb-0" data-historial-vacio hidden>
+                                        <ol class="registro-lista list-unstyled mb-0" data-equipo-historial th:if="${puedeGestionarEquipos}"></ol>
+                                        <p class="small text-body-secondary p-3 mb-0" data-historial-vacio th:if="${puedeGestionarEquipos}" hidden>
                                             No hay incidencias anteriores registradas para este equipo.
                                         </p>
                                     </section>
@@ -151,7 +187,7 @@
                                 <button class="btn btn-outline-secondary" type="button" data-step-back hidden>Anterior</button>
                             </div>
                             <div class="d-flex flex-wrap gap-2">
-                                <button class="btn btn-primary" type="button" data-step-next>Verificar equipo</button>
+                                <button class="btn btn-primary" type="button" data-step-next hidden>Siguiente</button>
                                 <button class="btn btn-primary" type="submit" data-step-submit hidden>Guardar incidencia</button>
                             </div>
                         </div>

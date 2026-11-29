@@ -1,73 +1,75 @@
-const inicializarLectorQr = () => {
-  const formulario = document.querySelector("[data-lector-form]");
+import { iniciarBusquedaFichas } from "../componentes/selector-equipo.js";
 
-  if (!formulario) {
-    return;
-  }
-
-  const video = formulario.closest("main")?.querySelector("[data-lector-video]");
-  const mensaje = formulario.closest("main")?.querySelector("[data-lector-mensaje]");
-  const entrada = formulario.querySelector("[data-lector-entrada]");
-  const iniciar = formulario.closest("main")?.querySelector("[data-lector-iniciar]");
-  const detener = formulario.closest("main")?.querySelector("[data-lector-detener]");
-  const placeholder = formulario.closest("main")?.querySelector("[data-lector-placeholder]");
-
-  if (!video || !mensaje || !entrada || !iniciar || !detener || !placeholder) {
-    return;
-  }
+const inicializarLectorQr = (formulario) => {
+  const pagina = formulario.closest("main");
+  const video = pagina.querySelector("[data-lector-video]");
+  const mensaje = pagina.querySelector("[data-lector-mensaje]");
+  const iniciar = pagina.querySelector("[data-lector-iniciar]");
+  const detener = pagina.querySelector("[data-lector-detener]");
 
   let controlesLector = null;
+  let intentoCamara = null;
+  iniciar.hidden = false;
 
   const detenerCamara = () => {
-    if (controlesLector) {
-      controlesLector.stop();
-      controlesLector = null;
-    }
-
+    intentoCamara = null;
+    controlesLector?.stop();
+    controlesLector = null;
     video.srcObject?.getTracks().forEach((pista) => pista.stop());
     video.srcObject = null;
     video.hidden = true;
-    placeholder.hidden = false;
     iniciar.hidden = false;
     detener.hidden = true;
   };
 
   iniciar.addEventListener("click", async () => {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      mensaje.textContent = "La cámara requiere HTTPS o localhost. Puedes ingresar el código manualmente.";
+      mensaje.textContent = "La cámara requiere HTTPS o localhost. Usa el buscador de equipos.";
       return;
     }
 
     if (!window.ZXingBrowser?.BrowserQRCodeReader) {
-      mensaje.textContent = "No se pudo cargar el lector QR. Puedes ingresar el código manualmente.";
+      mensaje.textContent = "No se pudo cargar el lector QR. Usa el buscador de equipos.";
       return;
     }
 
     iniciar.disabled = true;
     mensaje.textContent = "Solicitando permiso para usar la cámara…";
+    const intento = Symbol();
+    intentoCamara = intento;
 
     try {
       const lector = new window.ZXingBrowser.BrowserQRCodeReader();
       video.hidden = false;
-      placeholder.hidden = true;
       iniciar.hidden = true;
       detener.hidden = false;
-      mensaje.textContent = "Centra el código QR dentro del recuadro.";
-      controlesLector = await lector.decodeFromVideoDevice(undefined, video, (resultado) => {
-        if (!resultado) {
+      detener.focus();
+      const controles = await lector.decodeFromVideoDevice(undefined, video, (resultado) => {
+        const codigoQr = resultado?.getText().trim();
+        if (!codigoQr || intentoCamara !== intento) {
           return;
         }
-
-        entrada.value = resultado.getText().trim();
         mensaje.textContent = "Código detectado. Abriendo la ficha del equipo…";
         detenerCamara();
-        formulario.requestSubmit();
+        const destino = new URL(formulario.action);
+        destino.searchParams.set("codigoQr", codigoQr);
+        window.location.assign(destino);
       });
+      if (intentoCamara !== intento) {
+        controles.stop();
+        return;
+      }
+      controlesLector = controles;
+      mensaje.textContent = "Centra el código QR dentro del recuadro.";
     } catch (error) {
-      detenerCamara();
-      mensaje.textContent = error.name === "NotAllowedError"
-        ? "No se concedió permiso para usar la cámara. Puedes ingresar el código manualmente."
-        : "No se pudo iniciar la cámara. Puedes ingresar el código manualmente.";
+      if (intentoCamara === intento) {
+        detenerCamara();
+        iniciar.disabled = false;
+        iniciar.focus();
+        mensaje.textContent = error.name === "NotAllowedError"
+          ? "No se concedió permiso para usar la cámara. Usa el buscador de equipos."
+          : "No se pudo iniciar la cámara. Usa el buscador de equipos.";
+      }
     } finally {
       iniciar.disabled = false;
     }
@@ -75,10 +77,15 @@ const inicializarLectorQr = () => {
 
   detener.addEventListener("click", () => {
     detenerCamara();
-    mensaje.textContent = "Cámara detenida. Puedes volver a iniciarla o escribir el código.";
+    iniciar.focus();
+    mensaje.textContent = "Cámara detenida.";
   });
   formulario.addEventListener("submit", detenerCamara);
   window.addEventListener("pagehide", detenerCamara);
 };
 
-inicializarLectorQr();
+const formulario = document.querySelector("[data-lector-form]");
+if (formulario) {
+  iniciarBusquedaFichas(formulario);
+  inicializarLectorQr(formulario);
+}

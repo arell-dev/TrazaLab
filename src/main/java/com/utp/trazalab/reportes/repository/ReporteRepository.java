@@ -87,7 +87,8 @@ public class ReporteRepository {
                 JOIN computadora c ON c.computadora_id = i.computadora_id
                 JOIN tipo_falla tf ON tf.tipo_falla_id = f.tipo_falla_id
                 JOIN categoria_falla cf ON cf.categoria_falla_id = tf.categoria_falla_id
-                WHERE f.fecha_registro >= ? AND f.fecha_registro < ?
+                WHERE f.estado_verificacion = 'CONFIRMADA'
+                  AND f.fecha_registro >= ? AND f.fecha_registro < ?
                 """);
         parametros.add(desde.atStartOfDay());
         parametros.add(hasta.plusDays(1).atStartOfDay());

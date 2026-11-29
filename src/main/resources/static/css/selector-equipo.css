@@ -1,0 +1,81 @@
+.selector-equipo__campo {
+  position: relative;
+}
+
+.selector-equipo__campo svg {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0.85rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--trazalab-ink-muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.selector-equipo__campo input {
+  min-height: 2.75rem;
+  padding-inline-start: 2.65rem;
+}
+
+.selector-equipo__resultados,
+.selector-equipo__seleccion {
+  margin-top: 0.75rem;
+  border: 1px solid var(--trazalab-border);
+  border-radius: 0.65rem;
+  background: var(--trazalab-surface);
+}
+
+.selector-equipo__resultados li + li {
+  border-top: 1px solid var(--trazalab-border);
+}
+
+.selector-equipo__datos {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+  overflow-wrap: anywhere;
+}
+
+.selector-equipo__datos span {
+  font-size: 0.875rem;
+}
+
+.selector-equipo__datos span:last-child {
+  color: var(--trazalab-ink-muted);
+}
+
+.selector-equipo__fila {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.85rem;
+  border: 0;
+  border-radius: 0.55rem;
+  background: transparent;
+  color: var(--trazalab-ink);
+  text-align: start;
+  text-decoration: none;
+}
+
+.selector-equipo__fila:hover,
+.selector-equipo__fila:focus-visible {
+  background: var(--bs-primary-bg-subtle);
+}
+
+.selector-equipo__fila:focus-visible {
+  outline: 2px solid var(--trazalab-action);
+  outline-offset: -2px;
+}
+
+.selector-equipo__seleccion:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.85rem;
+}
+
+.selector-equipo__seleccion .btn {
+  min-height: 2.75rem;
+}
