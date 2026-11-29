@@ -24,7 +24,7 @@ Antes de dividirse por flujo, la clase `RegistroIncidenciaJpaTest` reunía los c
 
 La prueba V5→V7 verifica que `PC-001` ubicado en `LAB-01` pase a `A0301` y que otro equipo en `LAB-01` permanezca allí. En la base local, Flyway validó el esquema en v7 sin ejecutar migraciones y la aplicación arrancó con `/api/health` respondiendo correctamente. Las pruebas usan PostgreSQL temporal y no acreditan un piloto real.
 
-La suite también contiene pruebas para login correcto con una cuenta insertada en PostgreSQL, contraseña incorrecta, cuenta inactiva, redirección de usuarios anónimos, acceso de Docente a la verificación mínima del equipo y rechazo de su consulta de historial técnico. `administracionWebDeCuentasQuedaDeshabilitada` comprueba que las rutas web de gestión de usuarios devuelven 403 incluso a un administrador. La configuración de prueba crea el hash BCrypt en la base temporal; las cuentas se insertan en PostgreSQL temporal para cada ejecución.
+La suite crea cuentas de prueba con hash BCrypt en PostgreSQL temporal. La cobertura de la autenticación, la sesión y las consultas con Bearer está en [Autenticación y API v1](#autenticación-y-api-v1).
 
 Los resultados por clase quedan en `target/surefire-reports`. No se informa un porcentaje JaCoCo porque el proyecto aún no configura ese agente o informe.
 
@@ -55,7 +55,7 @@ Los resultados por clase quedan en `target/surefire-reports`. No se informa un p
 | EXT-01, alcance de exportación | `renderizaLosPanelesWebActivos` | Comprueba que la lista de incidencias no muestra enlaces ni controles de exportación. | Ejecutado |
 | OBS-01, paginación de historial | `recorrePorPaginasUnHistorialDeCincoMilIncidencias` | Recorre 5 000 incidencias en 50 páginas y valida orden estable sin duplicados. | Ejecutado |
 | API REST, errores | `ApiExceptionHandlerTest` | Verifica respuestas `ProblemDetail` y estados HTTP 400, 404 y 409 sin filtrar detalles internos de PostgreSQL. | Ejecutado |
-| RNF-02, autenticación desde PostgreSQL | `loginCorrectoRedirigeAlPanelDeDisponibilidad` y `rechazaContrasenaIncorrectaYCuentaInactiva` | Crea una cuenta activa con hash BCrypt en la base temporal y comprueba login correcto, clave incorrecta y cuenta inactiva. | Ejecutado (17/11/2026) |
+| RNF-02, autenticación desde PostgreSQL | `loginCorrectoRedirigeAlPanelDeDisponibilidad` y `rechazaContrasenaIncorrectaYCuentaInactiva` | La versión anterior verificó el formulario de contraseña, el hash BCrypt y el estado de la cuenta. | Evidencia histórica (17/11/2026). El flujo actual requiere WebAuthn. |
 | RNF-02, autorización de cuentas | `administracionWebDeCuentasQuedaDeshabilitada` | Comprueba 403 en las rutas web de cuentas, incluso para un administrador. | Ejecutado (28/11/2026) |
 
 La suite también cubre paginación estable, límites de página, historial por QR y asociación del usuario autenticado. La salida efectiva se debe volver a consultar después de cada cambio; esta matriz no sustituye el XML de Surefire.
@@ -77,7 +77,7 @@ La revisión de interacción en navegador confirmó que seis teclas escritas con
 
 El 28/11/2026, `./mvnw.cmd --batch-mode clean verify` terminó con **72 pruebas aprobadas, 0 fallos, 0 errores y 0 omitidas**, usando PostgreSQL 16 con Testcontainers. Flyway validó y aplicó las siete migraciones en la base temporal; no se añadió ninguna migración.
 
-La revisión local con Playwright cubrió las listas, filtros, estados vacíos, vistas de detalle y asistentes de tres pasos para incidencia y cuatro para mantenimiento. Se revisaron los tamaños 390 × 844 y 1440 × 1000. Se comprobó el rechazo de una descripción vacía con foco en el campo, la verificación de QR, el envío de una incidencia y un mantenimiento preventivo, y la aparición de ambos en sus historiales. Se usó una instancia PostgreSQL 18 desechable en `localhost:55432`, aislada de la base configurada por `.env`; los registros sintéticos de esa instancia no son datos de la aplicación del usuario.
+La revisión local con Playwright cubrió las listas, filtros, estados vacíos, vistas de detalle y asistentes de tres pasos para incidencia y cuatro para mantenimiento. Se revisaron los tamaños 390 × 844 y 1440 × 1000. Se comprobó el rechazo de una descripción vacía con foco en el campo, la verificación de QR, el envío de una incidencia y un mantenimiento preventivo, y la aparición de ambos en sus historiales. Se usó una instancia PostgreSQL 18 desechable en `localhost:55432` con registros sintéticos.
 
 Con una cuenta temporal de rol Docente, el navegador avanzó al paso de descripción sin consultar historial técnico; `GET /api/computadoras/verificacion` respondió 200 y `GET /api/computadoras/historial` respondió 403. Esta revisión local no implica validación piloto.
 
@@ -85,7 +85,7 @@ Con una cuenta temporal de rol Docente, el navegador avanzó al paso de descripc
 
 La colección [trazalab-mantenimientos-incidencias.postman_collection.json](trazalab-mantenimientos-incidencias.postman_collection.json) comprueba el buscador como Docente, los permisos de los fragmentos, el filtro de historial por serie y el registro de incidencias y mantenimientos. Incluye la conservación del borrador ante un QR inexistente o una falla de otro equipo y los casos de diagnóstico, cierre y archivo descritos más adelante.
 
-Para ejecutarla, usa una base local de prueba con cuentas activas Docente, Técnico y Administrador y dos equipos distintos con fallas confirmadas. Configura `baseUrl`, `correoDocente`, `contrasenaDocente`, `correoTecnico`, `contrasenaTecnico`, `correoAdministrador`, `contrasenaAdministrador`, `codigoQr`, `codigoQrOtro`, `aulaBusqueda` y `criterioHistorial` en el entorno local de Postman. Selecciona una serie, marca o modelo del primer equipo como `criterioHistorial`. Ejecuta la colección completa en orden con el ejecutor de Postman o Newman. Las solicitudes de login y registro comprueban el estado 302 sin seguir la redirección.
+Para repetir el flujo, usa una base local de prueba con cuentas activas Docente, Técnico y Administrador y dos equipos distintos con fallas confirmadas. Configura `baseUrl`, `codigoQr`, `codigoQrOtro`, `aulaBusqueda` y `criterioHistorial` en el entorno local de Postman. Selecciona una serie, marca o modelo del primer equipo como `criterioHistorial`. Sigue la preparación de cookies de [Autenticación y API v1](#autenticación-y-api-v1) y ejecuta las carpetas técnicas en orden.
 
 El 28/11/2026, `./mvnw.cmd clean verify` terminó con **76 pruebas aprobadas, 0 fallos, 0 errores y 0 omitidas**, con PostgreSQL 16.15 en Testcontainers. Newman 6.2.3 ejecutó **24 solicitudes y 29 aserciones sin fallos** contra la aplicación local con PostgreSQL 16 desechable. En PostgreSQL se comprobó la autoría de los tres registros, su asociación al equipo y el vínculo del correctivo con su falla. Las dos solicitudes rechazadas no crearon registros.
 
@@ -133,3 +133,38 @@ El 28/11/2026, `./mvnw.cmd clean verify` terminó con **92 pruebas aprobadas, 0 
 PostgreSQL confirmó que la incidencia de sistema conservó al reportante original, una falla confirmada y un preventivo vinculado al cerrar y archivar. El diagnóstico y el archivo registraron su responsable y fecha, y el archivo conservó el motivo. La incidencia por desconexión quedó cerrada sin falla comprobada y con la evidencia de la atención. Ambos casos conservaron el estado operativo del equipo. Las solicitudes rechazadas no persistieron borradores.
 
 Playwright verificó los filtros de causa y archivo, incluido el envío sin JavaScript, la consulta y los vínculos de una incidencia archivada, y la selección fija del equipo al iniciar un mantenimiento desde una incidencia. Se comprobaron ambos tipos de mantenimiento y el ajuste de los historiales a 320, 390, 768 y 1440 px.
+
+### Autenticación y API v1
+
+La línea base de V11 se corrigió antes de incorporar el segundo factor. Las pruebas de mantenimiento crean incidencias con una clasificación vigente y las aserciones de vista comprueban el texto y los vínculos del flujo técnico. El 29/11/2026, `mvnw.cmd --batch-mode clean verify` sobre `320f6e8` terminó con **92 pruebas aprobadas, 0 fallos, 0 errores y 0 omitidas** con PostgreSQL temporal. [PR técnica #31](https://github.com/arell-dev/TrazaLab/pull/31)
+
+- [Colección Seguridad y API v1](trazalab-seguridad-api-v1.postman_collection.json). Usa `baseUrl`, `codigoQr` y cuentas de una base aislada. La carpeta de contraseña requiere una cuenta con llave y un almacén de cookies vacío para comprobar el navegador desconocido. Para emitir el JWT desde Postman, autentica una cuenta técnica en el navegador, verifica su llave y copia la cookie completa a `cookieSeguridad` como `TRAZALAB_SESSION=valor`. La carpeta de emisión obtiene el CSRF de Seguridad y guarda temporalmente el JWT en `tokenApi`. Genera un JWT docente desde su sesión web y colócalo en `tokenDocente` antes de probar las restricciones por rol. Ejecuta las consultas dentro de los cinco minutos de cada emisión.
+- [Colección Mantenimientos e incidencias](trazalab-mantenimientos-incidencias.postman_collection.json). En perfiles de navegador separados, completa WebAuthn con las cuentas de prueba Docente, Técnico y Administrador. Copia las tres cookies vigentes como nombre y valor en `cookieDocente`, `cookieTecnico` y `cookieAdministrador`, respectivamente. Ejecuta las carpetas en orden para transferir los identificadores de las incidencias entre los roles y comprobar que las escrituras mantienen CSRF.
+
+Usa un entorno de Postman privado sin sincronización para los valores sensibles. Al finalizar, limpia las variables y el almacén de cookies y cierra las sesiones de prueba. [Administración de cookies en Postman](https://learning.postman.com/docs/use/send-requests/response-data/cookies/)
+
+| Requisito | Comprobación | Resultado esperado |
+|---|---|---|
+| RNF-02, autenticación | Contraseña válida, contraseña incorrecta, cuenta inactiva y límite de intentos | Una cuenta sin llave puede ingresar. Tras registrar una llave, los navegadores no reconocidos requieren verificación. |
+| RNF-02, registro y recuperación | Alta con llave FIDO2 o passkey. Pérdida de todas las llaves | La primera llave se registra desde Seguridad. La recuperación invalida las llaves, navegadores y sesiones anteriores. |
+| RNF-02, sesión | Cierre, revocación, 30 minutos de inactividad, 8 horas máximas y cambios de cuenta en PostgreSQL | Las solicitudes siguientes pierden acceso web y sus JWT reciben `401`. |
+| RNF-02, API | Peticiones con cookie, Bearer válido, JWT inválido y cada rol | Solo el Bearer válido autentica. El permiso del rol determina `200` o `403`. |
+| RF-05 y RNF-03, autoría | Reporte, diagnóstico, archivo y mantenimiento | La persistencia conserva al reportante original y registra al responsable autenticado y la fecha de cada acción. |
+| RNF-02, CSRF y gestión de llaves | Solicitudes sin CSRF, comprobación WebAuthn vencida y retiro de la última llave | La aplicación rechaza cada modificación y conserva la última credencial. |
+| Operación | Migración limpia y desde V11, restauración, sondas y drenaje | Se conservan cuentas e historial. Las sondas mantienen su contrato y las rutas protegidas responden `503` durante el drenaje. |
+
+`MigracionSeguridadIntegracionTest` pasó con PostgreSQL 16.15. La prueba aplica Flyway hasta V11, crea una cuenta técnica con BCrypt y registra una incidencia y un mantenimiento. Luego aplica las migraciones restantes y verifica que se conserven el hash, el rol y los vínculos, y que una sesión se invalide tras modificar contraseña, rol o estado directamente por SQL.
+
+El ensayo aislado de PostgreSQL 16 respaldó una base V11 con datos sintéticos, cambió el arranque a archivos `_FILE` conservando el volumen y restauró el respaldo. Flyway aplicó V12 sobre la restauración y las doce migraciones sobre una base vacía. Se cotejaron los cinco roles, los hashes BCrypt y los vínculos históricos. [Guía operativa](../../deploy/README.md)
+
+El runner de laboratorio comprobó el arranque en red Docker interna, los montajes de secretos de solo lectura, `/api/health` y Flyway V12. Cargó 20 equipos, 60 incidencias, 60 fallas, 60 mantenimientos y 20 componentes con sus asignaciones. La medición autenticada requiere actualizar el cliente del ensayo para completar WebAuthn. [Ensayo de carga aislado](../../deploy/laboratorio/pruebas-carga/README.md)
+
+Un ensayo anterior en Chromium completó el enrolamiento y acceso de cuentas sintéticas administradora y técnica, con un autenticador virtual USB y uno de plataforma. El flujo vigente se comprobó después con un autenticador de plataforma virtual, registrando la primera llave desde Seguridad, entrando de nuevo en el navegador reconocido y verificando la llave desde otro navegador. También se revisaron el toast de cierre de sesión y el aviso de verificación. La validación en dispositivos físicos y en el entorno HTTPS de ensayo permanece pendiente.
+
+Newman 6.2.3 ejecutó la colección Seguridad y API v1 en el entorno local con PostgreSQL. Pasaron **17 solicitudes y 19 aserciones**, incluidas la sesión pendiente, la emisión con CSRF, los cuatro extremos de consulta, los estados `401` y `403` y la invalidación del JWT tras cerrar la sesión. La colección técnica actualizada validó su esquema y scripts. Su ejecución completa con sesiones WebAuthn y dos equipos con fallas confirmadas queda pendiente.
+
+Antes de publicar, registra el resultado de la prueba con una llave física y una passkey, incluidos escritorio y móvil. Repite el acceso de una cuenta administradora y una operativa tras restaurar la base del entorno de prueba. Comprueba el HTTPS público, el paso de cookies y `Authorization` y los encabezados de caché de las respuestas autenticadas en CloudFront y Caddy.
+
+La versión local posterior verificó con Chromium que una consulta Bearer conserva la cookie y la sesión web. El mismo ensayo comprobó la denegación del retiro de la última llave, la verificación WebAuthn reciente para emitir JWT y los límites de 30 minutos de inactividad y ocho horas. Los plazos se simularon modificando únicamente fechas de la base de ensayo. `JwtSesionIntegracionTest` comprueba la convivencia entre sesión y Bearer, el rechazo de firma alterada, audiencia incorrecta y token vencido, además de los estados `401` y `403` y la invalidación tras desactivar la cuenta.
+
+La suite completa `clean verify` ejecutó 97 pruebas sin fallos ni omisiones. Después se amplió `JwtSesionIntegracionTest`: sus dos pruebas pasaron con PostgreSQL y abarcan los cinco roles y el rechazo de emisor, tipo, identificador de clave y vigencia inválidos. La prueba verifica acceso con Bearer y preservación de la cookie web en una misma secuencia.

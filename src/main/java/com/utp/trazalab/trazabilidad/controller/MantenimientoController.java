@@ -12,7 +12,6 @@ import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.util.StringUtils;
@@ -95,10 +94,7 @@ public class MantenimientoController {
         }
 
         try {
-            String correo = SecurityContextHolder.getContext().getAuthentication().getName();
-            int usuarioId = incidencias.consultarUsuarioAutenticado(correo).id();
             var registrado = mantenimientos.registrar(
-                    usuarioId,
                     formulario.getCodigoQr(),
                     formulario.getTipo(),
                     formulario.getFallaId(),

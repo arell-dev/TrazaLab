@@ -20,6 +20,7 @@ import com.utp.trazalab.trazabilidad.repository.AsignacionComponenteRepository;
 import com.utp.trazalab.trazabilidad.repository.ComputadoraRepository;
 import com.utp.trazalab.trazabilidad.repository.IncidenciaRepository;
 import com.utp.trazalab.trazabilidad.repository.MantenimientoRepository;
+import com.utp.trazalab.usuarios.security.Permiso;
 import com.utp.trazalab.usuarios.service.UsuarioService;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -60,22 +61,14 @@ public class MantenimientoService {
     }
 
     @Transactional
-    public MantenimientoResumenDto registrar(Integer usuarioId, String codigoQr, String tipo, Integer fallaId, String descripcion, String accionComponente, String serieComponenteActual, String nombreComponenteNuevo, String tipoComponenteNuevo, String serieComponenteNuevo) {
-        return registrar(usuarioId, codigoQr, tipo, fallaId, null, descripcion, accionComponente, serieComponenteActual,
+    public MantenimientoResumenDto registrar(String codigoQr, String tipo, Integer fallaId, String descripcion, String accionComponente, String serieComponenteActual, String nombreComponenteNuevo, String tipoComponenteNuevo, String serieComponenteNuevo) {
+        return registrar(codigoQr, tipo, fallaId, null, descripcion, accionComponente, serieComponenteActual,
                 nombreComponenteNuevo, tipoComponenteNuevo, serieComponenteNuevo);
     }
 
     @Transactional
-    public MantenimientoResumenDto registrar(Integer usuarioId, String codigoQr, String tipo, Integer fallaId, Integer incidenciaId, String descripcion, String accionComponente, String serieComponenteActual, String nombreComponenteNuevo, String tipoComponenteNuevo, String serieComponenteNuevo) {
-        Usuario usuario = usuarios.buscarPorId(usuarioId)
-                .filter(persona -> "activo".equalsIgnoreCase(persona.getEstado()))
-                .orElseThrow(() -> new IllegalArgumentException("El usuario autenticado no existe o está inactivo."));
-        String rol = usuario.getRol().getNombre();
-        if (!"Administrador".equalsIgnoreCase(rol)
-                && !"Técnico de Soporte".equalsIgnoreCase(rol)
-                && !"Técnico de Laboratorio".equalsIgnoreCase(rol)) {
-            throw new IllegalArgumentException("Tu cuenta no tiene permiso para registrar mantenimientos.");
-        }
+    public MantenimientoResumenDto registrar(String codigoQr, String tipo, Integer fallaId, Integer incidenciaId, String descripcion, String accionComponente, String serieComponenteActual, String nombreComponenteNuevo, String tipoComponenteNuevo, String serieComponenteNuevo) {
+        Usuario usuario = usuarios.exigirCuentaAutorizada(Permiso.MANTENIMIENTO);
         if (codigoQr == null || codigoQr.isBlank()) {
             throw new IllegalArgumentException("Ingresa el código QR del equipo.");
         }
@@ -157,6 +150,7 @@ public class MantenimientoService {
 
     @Transactional(readOnly = true)
     public List<MantenimientoResumenDto> consultarRecientes() {
+        usuarios.exigirCuentaAutorizada(Permiso.MANTENIMIENTO);
         return mantenimientos.findTop50ByOrderByFechaDescIdDesc().stream()
                 .map(MantenimientoResumenDto::desde)
                 .toList();
@@ -164,6 +158,7 @@ public class MantenimientoService {
 
     @Transactional(readOnly = true)
     public Page<MantenimientoResumenDto> consultarPagina(String equipo, String tipo, Pageable pageable) {
+        usuarios.exigirCuentaAutorizada(Permiso.MANTENIMIENTO);
         String busqueda = equipo == null ? "" : equipo.strip();
         String filtroTipo = tipo == null || tipo.isBlank() ? "" : tipo.strip();
         return mantenimientos.buscar(busqueda, filtroTipo, pageable).map(MantenimientoResumenDto::desde);
@@ -171,6 +166,7 @@ public class MantenimientoService {
 
     @Transactional(readOnly = true)
     public MantenimientoDetalleDto consultarDetalle(Integer mantenimientoId) {
+        usuarios.exigirCuentaAutorizada(Permiso.MANTENIMIENTO);
         Mantenimiento mantenimiento = mantenimientos.findById(mantenimientoId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el mantenimiento solicitado."));
         FallaAsociada falla = mantenimiento.getFallaId() == null ? null : jdbcTemplate.query(
@@ -211,6 +207,7 @@ public class MantenimientoService {
 
     @Transactional(readOnly = true)
     public EquipoMantenimientoDto consultarDatosEquipo(String codigoQr, Integer fallaSeleccionadaId, Integer incidenciaId) {
+        usuarios.exigirCuentaAutorizada(Permiso.MANTENIMIENTO);
         Computadora computadora = computadoras.findByCodigoQrIgnoreCase(codigoQr == null ? "" : codigoQr.strip())
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe una computadora con ese código QR."));
         if (incidenciaId != null) {
@@ -259,6 +256,7 @@ public class MantenimientoService {
 
     @Transactional(readOnly = true)
     public List<FallaResumenDto> consultarFallasRecientes() {
+        usuarios.exigirCuentaAutorizada(Permiso.MANTENIMIENTO);
         return jdbcTemplate.query("""
                 SELECT f.falla_id, c.codigo_qr, tf.nombre AS tipo_falla,
                        f.descripcion_tecnica, f.fecha_registro

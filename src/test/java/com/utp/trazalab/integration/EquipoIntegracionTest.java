@@ -48,8 +48,7 @@ class EquipoIntegracionTest extends BaseIntegracion {
     @Test
     void consultaEquipoYUltimasCincoIncidenciasPorCodigoQr() throws Exception {
         for (int numero = 1; numero <= 6; numero++) {
-            servicio.registrar(
-                    reportante.getId(),
+            registrarIncidencia(
                     computadora.getCodigoQr(),
                     "Incidencia de prueba " + numero + ".",
                     tipoFallaPredeterminado().getId());
@@ -474,12 +473,11 @@ class EquipoIntegracionTest extends BaseIntegracion {
     @Test
     void consolidaIncidenciaFallaMantenimientoYComponenteConPaginacion() {
         Integer tipoFallaId = tiposFalla.findAllByOrderByCategoria_NombreAscNombreAsc().getFirst().getId();
-        IncidenciaRegistradaDto incidencia = servicio.registrar(
-                reportante.getId(), computadora.getCodigoQr(), "Equipo reinicia sin aviso.", tipoFallaId);
+        IncidenciaRegistradaDto incidencia = registrarIncidencia(
+                computadora.getCodigoQr(), "Equipo reinicia sin aviso.", tipoFallaId);
         Integer fallaId = confirmarFalla(incidencia.id(), tipoFallaId);
 
-        servicioMantenimiento.registrar(
-                tecnico.getId(),
+        como(tecnico, () -> servicioMantenimiento.registrar(
                 computadora.getCodigoQr(),
                 "correctivo",
                 fallaId,
@@ -488,7 +486,7 @@ class EquipoIntegracionTest extends BaseIntegracion {
                 null,
                 "Memoria 16 GB",
                 "RAM",
-                "RAM-HIST-001");
+                "RAM-HIST-001"));
 
         Page<EventoHistorialDto> primeraPagina = servicioHistorialTecnico.consultar(
                 computadora.getCodigoQr(), 0, 2);

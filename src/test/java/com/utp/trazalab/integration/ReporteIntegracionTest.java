@@ -34,8 +34,8 @@ class ReporteIntegracionTest extends BaseIntegracion {
         for (int indice = 0; indice < 21; indice++) {
             String codigo = "QR-PAGINA-%02d".formatted(indice);
             Computadora equipo = computadoras.saveAndFlush(new Computadora(codigo, "SERIE-PAGINA-%02d".formatted(indice), "HP", "Mini", computadora.getUbicacion(), EstadoComputadora.OPERATIVA));
-            confirmarFalla(servicio.registrar(reportante.getId(), equipo.getCodigoQr(), "Primer caso", tipoFallaId).id(), tipoFallaId);
-            confirmarFalla(servicio.registrar(reportante.getId(), equipo.getCodigoQr(), "Segundo caso", tipoFallaId).id(), tipoFallaId);
+            confirmarFalla(registrarIncidencia(equipo.getCodigoQr(), "Primer caso", tipoFallaId).id(), tipoFallaId);
+            confirmarFalla(registrarIncidencia(equipo.getCodigoQr(), "Segundo caso", tipoFallaId).id(), tipoFallaId);
         }
 
         var primera = mockMvc.perform(get("/reportes")
@@ -95,10 +95,10 @@ class ReporteIntegracionTest extends BaseIntegracion {
         Integer otroTipoFallaId = catalogo.get(1).getId();
         LocalDate hoy = LocalDate.now(java.time.ZoneId.of("America/Lima"));
 
-        confirmarFalla(servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Primer caso.", tipoFallaId).id(), tipoFallaId);
-        confirmarFalla(servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Segundo caso.", tipoFallaId).id(), tipoFallaId);
-        confirmarFalla(servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Falla de otro tipo.", otroTipoFallaId).id(), otroTipoFallaId);
-        int incidenciaHistorica = servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Reporte histórico.", tipoFallaId).id();
+        confirmarFalla(registrarIncidencia(computadora.getCodigoQr(), "Primer caso.", tipoFallaId).id(), tipoFallaId);
+        confirmarFalla(registrarIncidencia(computadora.getCodigoQr(), "Segundo caso.", tipoFallaId).id(), tipoFallaId);
+        confirmarFalla(registrarIncidencia(computadora.getCodigoQr(), "Falla de otro tipo.", otroTipoFallaId).id(), otroTipoFallaId);
+        int incidenciaHistorica = registrarIncidencia(computadora.getCodigoQr(), "Reporte histórico.", tipoFallaId).id();
         jdbcTemplate.update("""
                 INSERT INTO falla (incidencia_id, tipo_falla_id, descripcion_tecnica, fecha_registro)
                 VALUES (?, ?, 'Tipo declarado sin diagnóstico', LOCALTIMESTAMP)
@@ -130,8 +130,8 @@ class ReporteIntegracionTest extends BaseIntegracion {
     void exportaRecurrenciasFiltradasEnCsvExcelYPdfDesdeLaWeb() throws Exception {
         Integer tipoFallaId = tiposFalla.findAllByOrderByCategoria_NombreAscNombreAsc().getFirst().getId();
         LocalDate hoy = LocalDate.now(java.time.ZoneId.of("America/Lima"));
-        confirmarFalla(servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Primer caso de exportación.", tipoFallaId).id(), tipoFallaId);
-        confirmarFalla(servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Segundo caso de exportación.", tipoFallaId).id(), tipoFallaId);
+        confirmarFalla(registrarIncidencia(computadora.getCodigoQr(), "Primer caso de exportación.", tipoFallaId).id(), tipoFallaId);
+        confirmarFalla(registrarIncidencia(computadora.getCodigoQr(), "Segundo caso de exportación.", tipoFallaId).id(), tipoFallaId);
 
         org.springframework.mock.web.MockHttpServletResponse csv = mockMvc.perform(get("/reportes/exportar/csv")
                         .param("desde", hoy.minusDays(29).toString())

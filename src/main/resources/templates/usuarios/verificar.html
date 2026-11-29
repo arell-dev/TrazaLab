@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments/head :: head('Verificar identidad')}"></head>
+
+<body class="login-vista">
+  <main class="login-vista__pagina">
+    <section class="login-vista__marca" aria-label="TrazaLab">
+      <img class="login-vista__logo" th:src="@{/images/utp-labtrace.svg}" alt="Universidad Tecnológica del Perú">
+      <div class="login-vista__mensaje">
+        <h1>TrazaLab</h1>
+        <p>Trazabilidad técnica para los laboratorios de la UTP.</p>
+      </div>
+      <p class="login-vista__institucion">Universidad Tecnológica del Perú · Sistemas Software</p>
+    </section>
+
+    <section class="login-vista__acceso" aria-labelledby="titulo-verificacion">
+      <div class="login-vista__contenido" data-seguridad
+        th:attr="data-base=@{/usuarios/seguridad},data-inicio=@{/disponibilidad},data-csrf=${_csrf.token},data-cabecera=${_csrf.headerName}">
+        <header class="login-vista__encabezado">
+          <h2 id="titulo-verificacion" th:text="${requiereActivacion} ? 'Activa tu cuenta' : 'Verifica tu identidad'">Verifica tu identidad</h2>
+          <p th:if="${requiereActivacion}">Usa el código entregado por el operador para registrar tu llave o passkey.</p>
+          <p th:unless="${requiereActivacion}">Usa una llave registrada o la passkey guardada en tu dispositivo.</p>
+        </header>
+        <form th:if="${requiereActivacion}" method="post" data-registrar-llave>
+          <div class="login-vista__campo">
+            <label class="form-label" for="codigo-activacion">Código de activación</label>
+            <input class="form-control" id="codigo-activacion" name="codigo" type="password" autocomplete="off" maxlength="32" required>
+          </div>
+          <button class="btn btn-primary w-100" type="submit">Registrar llave o passkey</button>
+        </form>
+        <button th:unless="${requiereActivacion}" class="btn btn-primary w-100" data-verificar-llave type="button">Usar llave o passkey</button>
+        <noscript><p class="mt-3">Habilita JavaScript para verificar tu llave o passkey.</p></noscript>
+        <form class="mt-3" method="post" th:action="@{/logout}">
+          <button class="btn btn-outline-secondary w-100" type="submit">Cerrar sesión</button>
+        </form>
+      </div>
+    </section>
+  </main>
+  <script type="module" th:src="@{/js/usuarios/seguridad.js}"></script>
+</body>
+
+</html>

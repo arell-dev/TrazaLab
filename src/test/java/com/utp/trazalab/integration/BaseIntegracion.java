@@ -4,6 +4,9 @@ package com.utp.trazalab.integration;
 import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
 import javax.sql.DataSource;
 import com.utp.trazalab.trazabilidad.model.CausaIncidencia;
 import com.utp.trazalab.trazabilidad.model.EstadoComputadora;
@@ -25,6 +28,7 @@ import com.utp.trazalab.usuarios.repository.RolRepository;
 import com.utp.trazalab.trazabilidad.repository.SedeRepository;
 import com.utp.trazalab.trazabilidad.repository.UbicacionRepository;
 import com.utp.trazalab.usuarios.repository.UsuarioRepository;
+import com.utp.trazalab.usuarios.security.IdentidadSesion;
 import com.utp.trazalab.trazabilidad.service.RegistroIncidencia;
 import com.utp.trazalab.trazabilidad.service.MantenimientoService;
 import com.utp.trazalab.reportes.service.ReporteService;
@@ -35,6 +39,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
@@ -85,6 +92,7 @@ abstract class BaseIntegracion {
 
     Usuario reportante;
     Usuario tecnico;
+    Usuario responsable;
     Computadora computadora;
     Sede sedePiura;
 
@@ -93,7 +101,10 @@ abstract class BaseIntegracion {
         Rol rol = roles.findByNombreIgnoreCase("Docente")
                 .orElseGet(() -> roles.saveAndFlush(new Rol("Docente", "Reporta incidencias del laboratorio.")));
         reportante = usuarios.saveAndFlush(new Usuario(
-                rol, "Ana", "Torres", "responsable@prueba.local", "activo"));
+                rol, "Ana", "Torres", "docente@prueba.local", "activo"));
+        Rol rolResponsable = roles.findByNombreIgnoreCase("Responsable").orElseThrow();
+        responsable = usuarios.saveAndFlush(new Usuario(
+                rolResponsable, "Eva", "Pérez", "responsable@prueba.local", "activo"));
         Rol rolTecnico = roles.findByNombreIgnoreCase("Técnico de Soporte")
                 .orElseGet(() -> roles.saveAndFlush(new Rol("Técnico de Soporte", "Pruebas de mantenimiento.")));
         tecnico = usuarios.saveAndFlush(new Usuario(
@@ -128,8 +139,11 @@ abstract class BaseIntegracion {
     }
 
     IncidenciaRegistradaDto registrarConClasificacionPredeterminada(String descripcion) {
-        return servicio.registrar(
-                reportante.getId(), computadora.getCodigoQr(), descripcion, tipoFallaPredeterminado().getId());
+        return registrarIncidencia(computadora.getCodigoQr(), descripcion, tipoFallaPredeterminado().getId());
+    }
+
+    IncidenciaRegistradaDto registrarIncidencia(String codigoQr, String descripcion, Integer clasificacionId) {
+        return como(reportante, () -> servicio.registrar(codigoQr, descripcion, clasificacionId, null));
     }
 
     TipoFalla tipoFallaPredeterminado() {
@@ -137,11 +151,29 @@ abstract class BaseIntegracion {
     }
 
     Integer confirmarFalla(Integer incidenciaId, Integer tipoFallaId) {
-        servicio.diagnosticar(incidenciaId, tecnico.getId(), CausaIncidencia.COMPONENTE,
-                ResultadoDiagnostico.FALLA_CONFIRMADA, "La prueba técnica reprodujo el problema.", null, tipoFallaId, null);
+        como(tecnico, () -> servicio.diagnosticar(incidenciaId, CausaIncidencia.COMPONENTE,
+                ResultadoDiagnostico.FALLA_CONFIRMADA, "La prueba técnica reprodujo el problema.", null, tipoFallaId, null));
         incidencias.flush();
         return jdbcTemplate.queryForObject("SELECT falla_id FROM falla WHERE incidencia_id = ? AND tipo_falla_id = ?",
                 Integer.class, incidenciaId, tipoFallaId);
+    }
+
+    <T> T como(Usuario cuenta, Supplier<T> operacion) {
+        var identidad = new IdentidadSesion(UUID.randomUUID(), cuenta.getId(), cuenta.getCorreo());
+        return como(identidad, cuenta.getRol().getNombre(), operacion);
+    }
+
+    <T> T como(IdentidadSesion identidad, String nombreRol, Supplier<T> operacion) {
+        var anterior = SecurityContextHolder.getContext();
+        var contexto = SecurityContextHolder.createEmptyContext();
+        var rol = new SimpleGrantedAuthority("ROLE_" + nombreRol);
+        contexto.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(identidad, null, List.of(rol)));
+        SecurityContextHolder.setContext(contexto);
+        try {
+            return operacion.get();
+        } finally {
+            SecurityContextHolder.setContext(anterior);
+        }
     }
 
     void guardarIncidenciasJdbc(int cantidad) {

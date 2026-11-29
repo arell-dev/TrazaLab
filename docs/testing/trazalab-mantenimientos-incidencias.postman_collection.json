@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "TrazaLab · Mantenimientos e incidencias",
-    "description": "Ejecuta la colección completa sobre una base local de prueba. Configura baseUrl, correoDocente, contrasenaDocente, correoTecnico, contrasenaTecnico, correoAdministrador, contrasenaAdministrador, codigoQr, codigoQrOtro, aulaBusqueda y criterioHistorial. Ambos equipos deben existir y tener una falla confirmada. Usa una serie, marca o modelo del primer equipo en criterioHistorial. La colección usa cookies de sesión y modifica los reportes sintéticos de esta ejecución.",
+    "description": "Ejecuta las carpetas en orden con cuentas de una base local de prueba. Completa contraseña y WebAuthn en un perfil distinto del navegador por cada rol. Copia cada cookie de sesión vigente como nombre=valor en cookieDocente, cookieTecnico y cookieAdministrador, en un entorno privado sin sincronización. Configura codigoQr, codigoQrOtro, aulaBusqueda y criterioHistorial. Ambos equipos deben existir y tener una falla confirmada. Usa una serie, marca o modelo del primer equipo en criterioHistorial. La colección modifica los registros sintéticos de esta ejecución.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -24,22 +24,6 @@
     {
       "key": "aulaBusqueda",
       "value": "A0301"
-    },
-    {
-      "key": "correoDocente",
-      "value": ""
-    },
-    {
-      "key": "contrasenaDocente",
-      "value": ""
-    },
-    {
-      "key": "correoTecnico",
-      "value": ""
-    },
-    {
-      "key": "contrasenaTecnico",
-      "value": ""
     },
     {
       "key": "csrfToken",
@@ -70,14 +54,6 @@
       "value": ""
     },
     {
-      "key": "correoAdministrador",
-      "value": ""
-    },
-    {
-      "key": "contrasenaAdministrador",
-      "value": ""
-    },
-    {
       "key": "incidenciaId",
       "value": ""
     },
@@ -104,6 +80,18 @@
     {
       "key": "marcaIncidenciaSinFalla",
       "value": ""
+    },
+    {
+      "key": "cookieDocente",
+      "value": ""
+    },
+    {
+      "key": "cookieTecnico",
+      "value": ""
+    },
+    {
+      "key": "cookieAdministrador",
+      "value": ""
     }
   ],
   "item": [
@@ -111,85 +99,33 @@
       "name": "Docente · selección y registro",
       "item": [
         {
-          "name": "Iniciar sesión como Docente",
-          "item": [
+          "name": "Comprobar sesión web completa",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
+              }
+            ],
+            "url": "{{baseUrl}}/usuarios/seguridad",
+            "description": "Requiere la cookie que el navegador recibió después de la verificación WebAuthn."
+          },
+          "event": [
             {
-              "name": "Obtener formulario y CSRF",
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": "{{baseUrl}}/usuarios/login",
-                "description": "Guarda el token del formulario de acceso para la sesión del rol."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('El formulario está disponible', function () {",
-                      "  pm.response.to.have.status(200);",
-                      "});",
-                      "const coincidencia = pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
-                      "pm.test('El formulario lleva CSRF', function () {",
-                      "  pm.expect(coincidencia).to.not.eql(null);",
-                      "});",
-                      "pm.collectionVariables.set('csrfToken', coincidencia ? coincidencia[1] : '');"
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "name": "Entrar como Docente",
-              "protocolProfileBehavior": {
-                "followRedirects": false
-              },
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/x-www-form-urlencoded"
-                  }
-                ],
-                "body": {
-                  "mode": "urlencoded",
-                  "urlencoded": [
-                    {
-                      "key": "_csrf",
-                      "value": "{{csrfToken}}",
-                      "type": "text"
-                    },
-                    {
-                      "key": "username",
-                      "value": "{{correoDocente}}",
-                      "type": "text"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{contrasenaDocente}}",
-                      "type": "text"
-                    }
-                  ]
-                },
-                "url": "{{baseUrl}}/usuarios/login",
-                "description": "Usa las credenciales de una cuenta de prueba activa e inicia una sesión con el rol indicado."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('La sesión inicia y redirige a Disponibilidad', function () {",
-                      "  pm.response.to.have.status(302);",
-                      "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/disponibilidad$/);",
-                      "});"
-                    ]
-                  }
-                }
-              ]
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Comprobar sesión web completa', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
             }
           ]
         },
@@ -197,7 +133,12 @@
           "name": "Buscar por QR exacto",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
+              }
+            ],
             "url": "{{baseUrl}}/api/computadoras/buscar?texto={{codigoQr}}",
             "description": "Autoriza la selección para Docente. Limita las coincidencias a ocho y prioriza el QR exacto."
           },
@@ -219,13 +160,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Buscar por aula",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
+              }
+            ],
             "url": "{{baseUrl}}/api/computadoras/buscar?texto={{aulaBusqueda}}",
             "description": "Busca equipos por el código del aula configurada."
           },
@@ -246,13 +195,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Buscar sin coincidencias",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
+              }
+            ],
             "url": "{{baseUrl}}/api/computadoras/buscar?texto=sin-coincidencia-{{$guid}}",
             "description": "Un término sin coincidencias devuelve una lista vacía."
           },
@@ -269,13 +226,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Verificar equipo",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
+              }
+            ],
             "url": "{{baseUrl}}/api/computadoras/verificacion?codigoQr={{codigoQr}}",
             "description": "Comprueba el acceso a la verificación existente del equipo."
           },
@@ -292,13 +257,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Consultar historial técnico restringido",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
+              }
+            ],
             "url": "{{baseUrl}}/api/computadoras/historial?codigoQr={{codigoQr}}",
             "description": "El historial técnico del equipo conserva sus permisos."
           },
@@ -314,13 +287,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Consultar listado de mantenimientos restringido",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
+              }
+            ],
             "url": "{{baseUrl}}/mantenimientos?equipo={{criterioHistorial}}&tipo=preventivo&pagina=0",
             "description": "El listado de mantenimientos conserva sus permisos."
           },
@@ -336,13 +317,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Consultar fragmento de mantenimientos restringido",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
+              }
+            ],
             "url": "{{baseUrl}}/mantenimientos/resultados?equipo={{criterioHistorial}}&tipo=preventivo&pagina=0",
             "description": "El fragmento de mantenimientos aplica los mismos permisos del listado."
           },
@@ -358,13 +347,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Abrir formulario de incidencia",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/nueva",
             "description": "Guarda el token CSRF de la sesión de Docente."
           },
@@ -391,12 +388,16 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Registrar incidencia",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -404,6 +405,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
               }
             ],
             "body": {
@@ -462,7 +467,12 @@
           "name": "Consultar fragmento de incidencias",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/resultados?equipo={{criterioHistorial}}&estado=REGISTRADA&pagina=0",
             "description": "Comprueba que la incidencia nueva se encuentra con el criterio y el filtro de estado."
           },
@@ -493,13 +503,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Consultar detalle de la incidencia como Docente",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/{{incidenciaId}}",
             "description": "Confirma el acceso al detalle sin habilitar su edición."
           },
@@ -518,13 +536,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Rechazar apertura de la edición como Docente",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/{{incidenciaId}}/editar",
             "description": "Comprueba que poder consultar una incidencia no concede el permiso de edición."
           },
@@ -540,12 +566,16 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Rechazar diagnóstico como Docente",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -553,6 +583,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
               }
             ],
             "body": {
@@ -605,7 +639,8 @@
         {
           "name": "Rechazar archivo como Docente",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -613,6 +648,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
               }
             ],
             "body": {
@@ -650,7 +689,8 @@
         {
           "name": "Rechazar incidencia con QR inexistente",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -658,6 +698,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieDocente}}"
               }
             ],
             "body": {
@@ -715,85 +759,33 @@
       "name": "Técnico · selección y registro",
       "item": [
         {
-          "name": "Iniciar sesión como Técnico",
-          "item": [
+          "name": "Comprobar sesión web completa",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieTecnico}}"
+              }
+            ],
+            "url": "{{baseUrl}}/usuarios/seguridad",
+            "description": "Requiere la cookie que el navegador recibió después de la verificación WebAuthn."
+          },
+          "event": [
             {
-              "name": "Obtener formulario y CSRF",
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": "{{baseUrl}}/usuarios/login",
-                "description": "Guarda el token del formulario de acceso para la sesión del rol."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('El formulario está disponible', function () {",
-                      "  pm.response.to.have.status(200);",
-                      "});",
-                      "const coincidencia = pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
-                      "pm.test('El formulario lleva CSRF', function () {",
-                      "  pm.expect(coincidencia).to.not.eql(null);",
-                      "});",
-                      "pm.collectionVariables.set('csrfToken', coincidencia ? coincidencia[1] : '');"
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "name": "Entrar como Técnico",
-              "protocolProfileBehavior": {
-                "followRedirects": false
-              },
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/x-www-form-urlencoded"
-                  }
-                ],
-                "body": {
-                  "mode": "urlencoded",
-                  "urlencoded": [
-                    {
-                      "key": "_csrf",
-                      "value": "{{csrfToken}}",
-                      "type": "text"
-                    },
-                    {
-                      "key": "username",
-                      "value": "{{correoTecnico}}",
-                      "type": "text"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{contrasenaTecnico}}",
-                      "type": "text"
-                    }
-                  ]
-                },
-                "url": "{{baseUrl}}/usuarios/login",
-                "description": "Usa las credenciales de una cuenta de prueba activa e inicia una sesión con el rol indicado."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('La sesión inicia y redirige a Disponibilidad', function () {",
-                      "  pm.response.to.have.status(302);",
-                      "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/disponibilidad$/);",
-                      "});"
-                    ]
-                  }
-                }
-              ]
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Comprobar sesión web completa', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
             }
           ]
         },
@@ -801,7 +793,12 @@
           "name": "Consultar historial técnico reciente",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieTecnico}}"
+              }
+            ],
             "url": "{{baseUrl}}/api/computadoras/historial?codigoQr={{codigoQr}}",
             "description": "Confirma que el rol técnico conserva acceso al historial técnico."
           },
@@ -817,13 +814,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Abrir formulario con QR de enlace",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieTecnico}}"
+              }
+            ],
             "url": "{{baseUrl}}/mantenimientos/nuevo?codigoQr={{codigoQr}}",
             "description": "Abre el asistente con el QR del enlace y guarda el token CSRF de la sesión técnica."
           },
@@ -847,13 +852,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Consultar fallas y componentes del equipo",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieTecnico}}"
+              }
+            ],
             "url": "{{baseUrl}}/api/mantenimientos/equipo?codigoQr={{codigoQr}}",
             "description": "Obtiene la falla propia y los componentes del equipo elegido."
           },
@@ -876,13 +889,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Consultar la falla del segundo equipo",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieTecnico}}"
+              }
+            ],
             "url": "{{baseUrl}}/api/mantenimientos/equipo?codigoQr={{codigoQrOtro}}",
             "description": "Obtiene una falla de un segundo equipo para validar el vínculo del correctivo."
           },
@@ -904,12 +925,16 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Registrar mantenimiento preventivo",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -917,6 +942,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieTecnico}}"
               }
             ],
             "body": {
@@ -979,7 +1008,8 @@
         {
           "name": "Registrar mantenimiento correctivo",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -987,6 +1017,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieTecnico}}"
               }
             ],
             "body": {
@@ -1049,7 +1083,8 @@
         {
           "name": "Rechazar correctivo con falla de otro equipo",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -1057,6 +1092,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieTecnico}}"
               }
             ],
             "body": {
@@ -1122,7 +1161,12 @@
           "name": "Consultar fragmento de preventivos",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieTecnico}}"
+              }
+            ],
             "url": "{{baseUrl}}/mantenimientos/resultados?equipo={{criterioHistorial}}&tipo=preventivo&pagina=0",
             "description": "Verifica que el fragmento incluye el preventivo y filtra el correctivo."
           },
@@ -1146,13 +1190,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Consultar fragmento de correctivos",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieTecnico}}"
+              }
+            ],
             "url": "{{baseUrl}}/mantenimientos/resultados?equipo={{criterioHistorial}}&tipo=correctivo&pagina=0",
             "description": "Verifica que el fragmento incluye el correctivo y excluye el borrador rechazado."
           },
@@ -1176,7 +1228,10 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         }
       ]
     },
@@ -1184,85 +1239,33 @@
       "name": "Administrador · edición y mantenimiento",
       "item": [
         {
-          "name": "Iniciar sesión como Administrador",
-          "item": [
+          "name": "Comprobar sesión web completa",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
+            "url": "{{baseUrl}}/usuarios/seguridad",
+            "description": "Requiere la cookie que el navegador recibió después de la verificación WebAuthn."
+          },
+          "event": [
             {
-              "name": "Obtener formulario y CSRF",
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": "{{baseUrl}}/usuarios/login",
-                "description": "Guarda el token del formulario de acceso para la sesión del rol."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('El formulario está disponible', function () {",
-                      "  pm.response.to.have.status(200);",
-                      "});",
-                      "const coincidencia = pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
-                      "pm.test('El formulario lleva CSRF', function () {",
-                      "  pm.expect(coincidencia).to.not.eql(null);",
-                      "});",
-                      "pm.collectionVariables.set('csrfToken', coincidencia ? coincidencia[1] : '');"
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "name": "Entrar como Administrador",
-              "protocolProfileBehavior": {
-                "followRedirects": false
-              },
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/x-www-form-urlencoded"
-                  }
-                ],
-                "body": {
-                  "mode": "urlencoded",
-                  "urlencoded": [
-                    {
-                      "key": "_csrf",
-                      "value": "{{csrfToken}}",
-                      "type": "text"
-                    },
-                    {
-                      "key": "username",
-                      "value": "{{correoAdministrador}}",
-                      "type": "text"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{contrasenaAdministrador}}",
-                      "type": "text"
-                    }
-                  ]
-                },
-                "url": "{{baseUrl}}/usuarios/login",
-                "description": "Usa las credenciales de una cuenta de prueba activa e inicia una sesión con el rol indicado."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('La sesión inicia y redirige a Disponibilidad', function () {",
-                      "  pm.response.to.have.status(302);",
-                      "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/disponibilidad$/);",
-                      "});"
-                    ]
-                  }
-                }
-              ]
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Comprobar sesión web completa', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
             }
           ]
         },
@@ -1270,7 +1273,12 @@
           "name": "Abrir la edición de la incidencia",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/{{incidenciaId}}/editar",
             "description": "Obtiene el borrador del reporte creado como Docente y una opción real del catálogo."
           },
@@ -1295,12 +1303,16 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Rechazar edición con clasificación inválida",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -1308,6 +1320,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
               }
             ],
             "body": {
@@ -1367,7 +1383,8 @@
         {
           "name": "Guardar estado, descripción y clasificación",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -1375,6 +1392,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
               }
             ],
             "body": {
@@ -1424,7 +1445,12 @@
           "name": "Confirmar cambios y aviso de actualización",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/{{incidenciaId}}",
             "description": "Comprueba la persistencia de los datos y el mensaje flash del registro."
           },
@@ -1446,13 +1472,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Abrir mantenimiento desde la incidencia editada",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/mantenimientos/nuevo?incidenciaId={{incidenciaId}}",
             "description": "Comprueba que el Administrador puede iniciar el registro desde la incidencia. Una clasificación reportada editada no crea un diagnóstico."
           },
@@ -1476,12 +1510,16 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Confirmar una falla de sistema con evidencia",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -1489,6 +1527,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
               }
             ],
             "body": {
@@ -1543,7 +1585,12 @@
           "name": "Consultar la falla confirmada en el selector",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/api/mantenimientos/equipo?codigoQr={{codigoQr}}",
             "description": "La falla confirmada aparece en la lista de opciones del equipo tras el diagnóstico técnico."
           },
@@ -1562,12 +1609,16 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Registrar mantenimiento como Administrador",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -1575,6 +1626,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
               }
             ],
             "body": {
@@ -1641,7 +1696,12 @@
           "name": "Consultar mantenimiento y aviso de registro",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}{{mantenimientoAdministradorRuta}}",
             "description": "Verifica el mantenimiento recién guardado y el aviso flash de confirmación."
           },
@@ -1660,13 +1720,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Confirmar el cierre de la incidencia vinculada",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/{{incidenciaId}}",
             "description": "Consulta la incidencia tras guardar el preventivo que la originó."
           },
@@ -1689,12 +1757,16 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Archivar la incidencia cerrada",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -1702,6 +1774,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
               }
             ],
             "body": {
@@ -1741,7 +1817,12 @@
           "name": "Excluir la incidencia archivada del listado activo",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/resultados?equipo={{criterioHistorial}}&estado=CERRADA&pagina=0",
             "description": "Comprueba que la incidencia cerrada archivada desaparece de la vista operativa."
           },
@@ -1758,13 +1839,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Consultar la incidencia en el listado de archivadas",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/resultados?equipo={{criterioHistorial}}&archivo=archivadas&estado=CERRADA&pagina=0",
             "description": "Busca el registro cerrado en el listado de archivadas."
           },
@@ -1781,13 +1870,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Consultar el detalle de la incidencia archivada",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/{{incidenciaId}}",
             "description": "Comprueba el acceso directo al detalle, el estado y que el motivo quede visible."
           },
@@ -1806,13 +1903,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Consultar la incidencia archivada en la ficha del equipo",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/equipos/{{codigoQr}}",
             "description": "Comprueba que el archivo conserva la cronología técnica del equipo."
           },
@@ -1830,12 +1935,16 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Registrar incidencia para atención sin falla",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -1843,6 +1952,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
               }
             ],
             "body": {
@@ -1896,7 +2009,12 @@
           "name": "Localizar el reporte para diagnóstico",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/resultados?equipo={{criterioHistorial}}&estado=REGISTRADA&pagina=0",
             "description": "Obtiene el identificador del reporte sintético que se atenderá."
           },
@@ -1917,13 +2035,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Consultar la sugerencia para una desconexión",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/{{incidenciaSinFallaId}}",
             "description": "Comprueba que la descripción orienta al técnico antes del diagnóstico."
           },
@@ -1943,12 +2069,16 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Resolver una incidencia sin falla comprobada",
           "protocolProfileBehavior": {
-            "followRedirects": false
+            "followRedirects": false,
+            "disableCookies": true
           },
           "request": {
             "method": "POST",
@@ -1956,6 +2086,10 @@
               {
                 "key": "Content-Type",
                 "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
               }
             ],
             "body": {
@@ -2010,7 +2144,12 @@
           "name": "Comprobar el cierre sin falla y la causa",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/{{incidenciaSinFallaId}}",
             "description": "Comprueba la causa, la conclusión y el cierre por atención."
           },
@@ -2031,13 +2170,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Filtrar el historial por acción humana",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/incidencias/resultados?equipo={{criterioHistorial}}&estado=CERRADA&pagina=0&causa=ACCION_HUMANA",
             "description": "Comprueba que la causa confirmada puede consultarse como filtro."
           },
@@ -2054,13 +2201,21 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         },
         {
           "name": "Comprobar que la atención sin falla queda fuera del selector",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieAdministrador}}"
+              }
+            ],
             "url": "{{baseUrl}}/api/mantenimientos/equipo?codigoQr={{codigoQr}}",
             "description": "Comprueba que la solución de una desconexión no se ofrece como falla para correctivos."
           },
@@ -2079,7 +2234,10 @@
                 ]
               }
             }
-          ]
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
         }
       ]
     }

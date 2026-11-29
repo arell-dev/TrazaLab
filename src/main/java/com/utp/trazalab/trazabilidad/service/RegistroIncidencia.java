@@ -19,13 +19,13 @@ import com.utp.trazalab.trazabilidad.model.Computadora;
 import com.utp.trazalab.trazabilidad.model.Falla;
 import com.utp.trazalab.trazabilidad.model.Incidencia;
 import com.utp.trazalab.trazabilidad.model.TipoFalla;
-import com.utp.trazalab.usuarios.dto.UsuarioResumenDto;
 import com.utp.trazalab.usuarios.model.Usuario;
 import com.utp.trazalab.trazabilidad.repository.ComputadoraRepository;
 import com.utp.trazalab.trazabilidad.repository.FallaRepository;
 import com.utp.trazalab.trazabilidad.repository.IncidenciaRepository;
 import com.utp.trazalab.trazabilidad.repository.MantenimientoRepository;
 import com.utp.trazalab.trazabilidad.repository.TipoFallaRepository;
+import com.utp.trazalab.usuarios.security.Permiso;
 import com.utp.trazalab.usuarios.service.UsuarioService;
 import java.time.Clock;
 import java.time.Instant;
@@ -66,25 +66,8 @@ public class RegistroIncidencia {
     }
 
     @Transactional
-    public IncidenciaRegistradaDto registrar(long usuarioId, String codigoQr, String descripcion) {
-        return registrar(usuarioId, codigoQr, descripcion, null, null);
-    }
-
-    @Transactional
-    public IncidenciaRegistradaDto registrar(long usuarioId, String codigoQr, String descripcion, Integer tipoFallaId) {
-        return registrar(usuarioId, codigoQr, descripcion, tipoFallaId, null);
-    }
-
-    @Transactional
-    public IncidenciaRegistradaDto registrar(long usuarioId, String codigoQr, String descripcion, Integer tipoFallaId, String detalleClasificacionPersonalizada) {
-        Usuario usuario = usuarios.buscarPorId(Math.toIntExact(usuarioId))
-                .orElseThrow(() -> new RecursoNoEncontradoException("El usuario indicado no existe."));
-        if (!"activo".equalsIgnoreCase(usuario.getEstado())) {
-            throw new IllegalArgumentException("El usuario está inactivo.");
-        }
-        if (!rolPuedeReportar(usuario.getRol().getNombre())) {
-            throw new IllegalArgumentException("El rol del usuario no puede registrar incidencias.");
-        }
+    public IncidenciaRegistradaDto registrar(String codigoQr, String descripcion, Integer tipoFallaId, String detalleClasificacionPersonalizada) {
+        Usuario usuario = usuarios.exigirCuentaAutorizada(Permiso.REGISTRAR_INCIDENCIA);
         if (codigoQr == null || codigoQr.isBlank()) {
             throw new IllegalArgumentException("Ingresa un código QR de computadora.");
         }
@@ -107,9 +90,10 @@ public class RegistroIncidencia {
 
     @Transactional(readOnly = true)
     public List<com.utp.trazalab.trazabilidad.dto.TipoFallaResumenDto> consultarTiposFalla() {
+        usuarios.exigirCuentaAutorizada(Permiso.REGISTRAR_INCIDENCIA);
         return tiposFalla.findAllByOrderByCategoria_NombreAscNombreAsc().stream()
                 .map(tipo -> new com.utp.trazalab.trazabilidad.dto.TipoFallaResumenDto(
-                        tipo.getId(), tipo.getCategoria().getNombre(), tipo.getNombre()))
+                        tipo.getId(), tipo.getCategoria().getId(), tipo.getCategoria().getNombre(), tipo.getNombre()))
                 .toList();
     }
 
@@ -137,6 +121,7 @@ public class RegistroIncidencia {
 
     @Transactional(readOnly = true)
     public Page<IncidenciaRegistradaDto> consultarIncidencias(String equipo, EstadoIncidencia estado, CausaIncidencia causa, String archivo, Pageable pageable) {
+        usuarios.exigirCuentaAutorizada(Permiso.REGISTRAR_INCIDENCIA);
         Pageable ordenado = PageRequest.of(
                 numeroPagina(pageable),
                 limitarTamanoPagina(pageable),
@@ -149,6 +134,7 @@ public class RegistroIncidencia {
 
     @Transactional(readOnly = true)
     public IncidenciaDetalleDto consultarDetalle(Integer incidenciaId) {
+        usuarios.exigirCuentaAutorizada(Permiso.REGISTRAR_INCIDENCIA);
         Incidencia incidencia = buscarIncidencia(incidenciaId);
         List<Falla> fallasIncidencia = fallas.findAllByIncidencia_IdOrderByIdDesc(incidenciaId);
         List<Falla> confirmadas = fallasIncidencia.stream()
@@ -186,6 +172,7 @@ public class RegistroIncidencia {
 
     @Transactional
     public Integer revisar(Integer incidenciaId, String descripcion, EstadoIncidencia estado, Integer tipoFallaId, String detalleClasificacionPersonalizada) {
+        usuarios.exigirCuentaAutorizada(Permiso.GESTIONAR_INCIDENCIA);
         Incidencia incidencia = buscarIncidenciaEditable(incidenciaId);
         if (estado == null) {
             throw new IllegalArgumentException("Selecciona el estado de la incidencia.");
@@ -207,8 +194,8 @@ public class RegistroIncidencia {
     }
 
     @Transactional
-    public Integer diagnosticar(Integer incidenciaId, Integer usuarioId, CausaIncidencia causa, ResultadoDiagnostico resultado, String evidencia, String accion, Integer tipoFallaId, Integer fallaHistoricaId) {
-        Usuario responsable = buscarTecnico(usuarioId);
+    public Integer diagnosticar(Integer incidenciaId, CausaIncidencia causa, ResultadoDiagnostico resultado, String evidencia, String accion, Integer tipoFallaId, Integer fallaHistoricaId) {
+        Usuario responsable = usuarios.exigirCuentaAutorizada(Permiso.GESTIONAR_INCIDENCIA);
         Incidencia incidencia = buscarIncidenciaEditable(incidenciaId);
         if (causa == null || resultado == null) {
             throw new IllegalArgumentException("Selecciona la causa y el resultado del diagnóstico.");
@@ -234,8 +221,8 @@ public class RegistroIncidencia {
     }
 
     @Transactional
-    public Integer descartarFallaHistorica(Integer incidenciaId, Integer usuarioId, Integer fallaId, String evidencia) {
-        Usuario responsable = buscarTecnico(usuarioId);
+    public Integer descartarFallaHistorica(Integer incidenciaId, Integer fallaId, String evidencia) {
+        Usuario responsable = usuarios.exigirCuentaAutorizada(Permiso.GESTIONAR_INCIDENCIA);
         buscarIncidenciaEditable(incidenciaId);
         Falla falla = buscarFallaPendiente(incidenciaId, fallaId);
         falla.verificar(EstadoVerificacionFalla.DESCARTADA, textoRequerido(evidencia, 1000, "la evidencia"),
@@ -244,8 +231,8 @@ public class RegistroIncidencia {
     }
 
     @Transactional
-    public Integer archivar(Integer incidenciaId, Integer usuarioId, String motivo) {
-        Usuario responsable = buscarTecnico(usuarioId);
+    public Integer archivar(Integer incidenciaId, String motivo) {
+        Usuario responsable = usuarios.exigirCuentaAutorizada(Permiso.GESTIONAR_INCIDENCIA);
         Incidencia incidencia = buscarIncidenciaEditable(incidenciaId);
         if (incidencia.getEstado() != EstadoIncidencia.CERRADA) {
             throw new IllegalArgumentException("Solo se pueden archivar incidencias cerradas.");
@@ -293,14 +280,6 @@ public class RegistroIncidencia {
             throw new IllegalArgumentException("La incidencia está archivada y es de solo consulta.");
         }
         return incidencia;
-    }
-
-    private Usuario buscarTecnico(Integer usuarioId) {
-        return usuarios.buscarPorId(usuarioId)
-                .filter(usuario -> "activo".equalsIgnoreCase(usuario.getEstado()))
-                .filter(usuario -> List.of("Administrador", "Técnico de Soporte", "Técnico de Laboratorio")
-                        .contains(usuario.getRol().getNombre()))
-                .orElseThrow(() -> new IllegalArgumentException("Tu cuenta no tiene permiso para gestionar incidencias."));
     }
 
     private String textoRequerido(String texto, int maximo, String campo) {
@@ -352,25 +331,8 @@ public class RegistroIncidencia {
     }
 
     @Transactional(readOnly = true)
-    public UsuarioResumenDto consultarUsuarioAutenticado(String correo) {
-        if (correo == null || correo.isBlank()) {
-            throw new IllegalStateException("No se encontró el correo del usuario autenticado.");
-        }
-
-        Usuario usuario = usuarios.buscarPorCorreo(correo.trim())
-                .orElseThrow(() -> new IllegalStateException(
-                        "La cuenta autenticada no existe en la base de datos."));
-        if (!"activo".equalsIgnoreCase(usuario.getEstado())
-                || !rolPuedeReportar(usuario.getRol().getNombre())) {
-            throw new IllegalStateException(
-                    "La cuenta autenticada debe estar activa y tener un rol autorizado para registrar incidencias.");
-        }
-
-        return convertirUsuario(usuario);
-    }
-
-    @Transactional(readOnly = true)
     public HistorialComputadoraDto consultarHistorialComputadora(String codigoQr, Pageable pageable) {
+        usuarios.exigirCuentaAutorizada(Permiso.CONSULTAR_HISTORIAL);
         Computadora computadora = buscarComputadora(codigoQr);
         Pageable ordenado = PageRequest.of(
                 numeroPagina(pageable),
@@ -384,6 +346,7 @@ public class RegistroIncidencia {
 
     @Transactional(readOnly = true)
     public FichaEquipoDto consultarHistorialRecienteComputadora(String codigoQr) {
+        usuarios.exigirCuentaAutorizada(Permiso.CONSULTAR_HISTORIAL);
         Computadora computadora = buscarComputadora(codigoQr);
         List<IncidenciaRecienteDto> historial = incidencias
                 .findTop5ByComputadora_IdOrderByFechaRegistroDescIdDesc(computadora.getId())
@@ -474,21 +437,6 @@ public class RegistroIncidencia {
 
     private String nombreCompleto(Usuario usuario) {
         return usuario == null ? null : usuario.getNombres() + " " + usuario.getApellidos();
-    }
-
-    private UsuarioResumenDto convertirUsuario(Usuario usuario) {
-        return new UsuarioResumenDto(
-                usuario.getId(),
-                usuario.getNombres(),
-                usuario.getApellidos(),
-                usuario.getRol().getNombre(),
-                usuario.getEstado());
-    }
-
-    private boolean rolPuedeReportar(String nombreRol) {
-        String normalizado = nombreRol.toLowerCase(Locale.ROOT);
-        return normalizado.equals("administrador") || normalizado.equals("docente") || normalizado.equals("responsable")
-                || normalizado.equals("técnico de soporte") || normalizado.equals("técnico de laboratorio");
     }
 
     private Sort ordenIncidenciasDescendente() {

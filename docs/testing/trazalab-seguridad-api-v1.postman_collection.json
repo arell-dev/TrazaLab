@@ -1,0 +1,660 @@
+{
+  "info": {
+    "name": "TrazaLab · Seguridad y API v1",
+    "description": "Usa cuentas y equipos de una base aislada. Ejecuta por carpeta. El navegador completa WebAuthn con un autenticador del usuario. Configura las cookies y los JWT en un entorno local privado, sin compartir ni exportar dichos valores. Para emitir el JWT técnico en la carpeta de sesión, usa una verificación WebAuthn de hace menos de cinco minutos. Para la comprobación del rol Docente, emite su JWT en el navegador y copia el valor vigente a tokenDocente. Borra las variables sensibles y cierra las sesiones de prueba al finalizar.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "codigoQr",
+      "value": "PC-001"
+    },
+    {
+      "key": "correoPrueba",
+      "value": ""
+    },
+    {
+      "key": "contrasenaPrueba",
+      "value": ""
+    },
+    {
+      "key": "cookieSeguridad",
+      "value": ""
+    },
+    {
+      "key": "csrfToken",
+      "value": ""
+    },
+    {
+      "key": "tokenApi",
+      "value": ""
+    },
+    {
+      "key": "tokenDocente",
+      "value": ""
+    },
+    {
+      "key": "tokenRevocado",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Contraseña y sesión pendiente",
+      "description": "Usa una cuenta de prueba ya enrolada. Deja vacío el almacén de cookies antes de ejecutar la carpeta. La contraseña válida da acceso a la pantalla WebAuthn.",
+      "item": [
+        {
+          "name": "Obtener formulario de acceso",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": false
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/usuarios/login",
+            "description": "Conserva la cookie preautenticada y toma el CSRF del formulario."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Obtener formulario de acceso', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const coincidencia = pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
+                  "pm.test('El formulario lleva CSRF', () => pm.expect(coincidencia).to.not.eql(null));",
+                  "pm.collectionVariables.set('csrfToken', coincidencia ? coincidencia[1] : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar la contraseña",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{correoPrueba}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{contrasenaPrueba}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/usuarios/login",
+            "description": "La cuenta continúa en la pantalla de segundo factor."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Verificar la contraseña', function () {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/usuarios\\/verificar$/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Acceso pendiente a Disponibilidad",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": false
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/disponibilidad",
+            "description": "La sesión que solo validó la contraseña debe completar WebAuthn."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Acceso pendiente a Disponibilidad', function () {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.match(/\\/usuarios\\/verificar$/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sesión web y emisión de JWT",
+      "description": "Autentica una cuenta técnica en el navegador y copia la cookie de sesión completa como nombre=valor en cookieSeguridad. Renueva la comprobación WebAuthn inmediatamente antes de ejecutar esta carpeta.",
+      "item": [
+        {
+          "name": "Obtener CSRF de Seguridad",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieSeguridad}}"
+              }
+            ],
+            "url": "{{baseUrl}}/usuarios/seguridad",
+            "description": "La sesión completa abre la pantalla de llaves y sesiones."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Obtener CSRF de Seguridad', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const coincidencia = pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/);",
+                  "pm.test('La pantalla lleva CSRF', () => pm.expect(coincidencia).to.not.eql(null));",
+                  "pm.collectionVariables.set('csrfToken', coincidencia ? coincidencia[1] : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar emisión sin CSRF",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieSeguridad}}"
+              }
+            ],
+            "url": "{{baseUrl}}/usuarios/seguridad/tokens",
+            "description": "Esta prueba conserva la cookie y omite el token CSRF."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rechazar emisión sin CSRF', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Emitir JWT de cinco minutos",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieSeguridad}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/usuarios/seguridad/tokens",
+            "description": "Exige sesión completa, CSRF y una verificación WebAuthn reciente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Emitir JWT de cinco minutos', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const respuesta = pm.response.json();",
+                  "  pm.expect(respuesta.tipo).to.eql('Bearer');",
+                  "  pm.expect(respuesta.expiraEn).to.eql(300);",
+                  "  pm.expect(respuesta.token).to.match(/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('tokenApi');",
+                  "if (pm.response.code === 200) {",
+                  "  pm.environment.set('tokenApi', pm.response.json().token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "API v1 con Bearer",
+      "description": "Usa tokenApi de una cuenta técnica y tokenDocente de una cuenta docente. Ejecuta la carpeta antes de que expiren.",
+      "item": [
+        {
+          "name": "Exigir Bearer",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/computadoras/buscar?texto={{codigoQr}}",
+            "description": "La API requiere su propia credencial."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Exigir Bearer', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  pm.expect(pm.response.headers.get('WWW-Authenticate')).to.match(/^Bearer/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar una cookie web como credencial de API",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookieSeguridad}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/computadoras/buscar?texto={{codigoQr}}",
+            "description": "Envía solo la cookie de una sesión web válida."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rechazar una cookie web como credencial de API', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar un Bearer inválido",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer invalido"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/computadoras/buscar?texto={{codigoQr}}",
+            "description": "Comprueba que un valor con formato inválido recibe HTTP 401."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rechazar un Bearer inválido', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar equipos por QR",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenApi}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/computadoras/buscar?texto={{codigoQr}}",
+            "description": "Consulta con JWT técnico."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Buscar equipos por QR', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()[0].codigoQr).to.eql(pm.variables.get('codigoQr'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar equipo",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenApi}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/computadoras/verificacion?codigoQr={{codigoQr}}",
+            "description": "Comprueba la verificación del equipo con JWT técnico."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Verificar equipo', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().codigoQr).to.eql(pm.variables.get('codigoQr'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar historial",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenApi}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/computadoras/historial?codigoQr={{codigoQr}}",
+            "description": "Consulta de historial técnico con JWT técnico."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Consultar historial', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar equipo para mantenimiento",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenApi}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/mantenimientos/equipo?codigoQr={{codigoQr}}",
+            "description": "Consulta datos del equipo por QR con JWT técnico."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Consultar equipo para mantenimiento', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Permitir búsqueda a Docente",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenDocente}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/computadoras/buscar?texto={{codigoQr}}",
+            "description": "Positivo de referencia para comprobar que el JWT docente sigue vigente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Permitir búsqueda a Docente', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restringir historial a Docente",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenDocente}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/computadoras/historial?codigoQr={{codigoQr}}",
+            "description": "La cuenta docente está identificada y carece de permiso de historial."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Restringir historial a Docente', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restringir mantenimiento a Docente",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenDocente}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/mantenimientos/equipo?codigoQr={{codigoQr}}",
+            "description": "La cuenta docente carece de permiso de mantenimiento."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Restringir mantenimiento a Docente', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "API tras revocar la sesión",
+      "description": "Copia a tokenRevocado un JWT vigente que haya autorizado una consulta 200. En el navegador cierra o revoca su sesión y ejecuta esta solicitud antes del vencimiento natural del JWT.",
+      "item": [
+        {
+          "name": "Rechazar el JWT de la sesión revocada",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenRevocado}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/computadoras/buscar?texto={{codigoQr}}",
+            "description": "La revocación de la sesión invalida sus JWT."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rechazar el JWT de la sesión revocada', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

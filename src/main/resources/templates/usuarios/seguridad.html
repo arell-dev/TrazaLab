@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments/head :: head('Seguridad de la cuenta')}"></head>
+
+<body>
+  <div class="app-layout">
+    <div th:replace="~{fragments/sidebar :: sidebar('seguridad')}"></div>
+    <div class="app-main">
+      <div th:replace="~{fragments/header :: header}"></div>
+      <main class="container-fluid app-content seguridad-pagina" data-seguridad
+        th:attr="data-base=@{/usuarios/seguridad},data-inicio=@{/disponibilidad},data-csrf=${_csrf.token},data-cabecera=${_csrf.headerName}">
+        <header class="seguridad-encabezado">
+          <div class="seguridad-encabezado__texto">
+            <p class="seguridad-encabezado__etiqueta">Ajustes de la cuenta</p>
+            <h1 class="h2">Seguridad de la cuenta</h1>
+            <p>Administra tus llaves, sesiones activas y acceso a la API.</p>
+          </div>
+          <button class="btn btn-primary seguridad-verificar" th:if="${!#lists.isEmpty(llaves)}" data-verificar-llave type="button">
+            <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+            <span>Volver a verificar con llave o passkey</span>
+          </button>
+        </header>
+
+        <div class="visually-hidden" data-estado-seguridad role="status"></div>
+        <noscript><p>Habilita JavaScript para gestionar tus llaves y generar tokens.</p></noscript>
+
+        <div class="row g-4 align-items-start seguridad-ajustes">
+          <div class="col-12 col-xl-7">
+            <section class="card seguridad-ajuste" aria-labelledby="titulo-llaves">
+              <div class="card-body">
+                <header class="seguridad-ajuste__encabezado">
+                  <span class="seguridad-ajuste__icono" aria-hidden="true">
+                    <span class="material-symbols-outlined">key</span>
+                  </span>
+                  <div>
+                    <h2 id="titulo-llaves">Llaves y passkeys</h2>
+                    <p>Métodos de verificación registrados en tu cuenta.</p>
+                  </div>
+                </header>
+                <ul class="list-group list-group-flush seguridad-ajuste__lista mb-3">
+                  <li class="list-group-item px-0 d-flex flex-wrap align-items-center gap-2" th:each="llave : ${llaves}">
+                    <div class="me-auto text-break">
+                      <strong th:text="${llave.etiqueta}">Llave</strong>
+                      <small class="d-block text-body-secondary" th:text="|Último uso ${llave.ultimoUso}|"></small>
+                    </div>
+                    <button th:if="${#lists.size(llaves) > 1}" class="btn btn-outline-danger btn-sm" type="button" th:attr="data-retirar-llave=${llave.id}">Retirar</button>
+                  </li>
+                </ul>
+
+                <form class="row g-2 align-items-end" method="post" data-registrar-llave aria-labelledby="titulo-llaves">
+                  <div class="col-sm">
+                    <label class="form-label" for="etiqueta-llave">Nombre de la llave</label>
+                    <input class="form-control" id="etiqueta-llave" name="etiqueta" type="text" maxlength="100" placeholder="Ej. Llave USB del laboratorio" required>
+                  </div>
+                  <div class="col-sm-auto">
+                    <button class="btn btn-primary" type="submit">Añadir llave</button>
+                  </div>
+                </form>
+              </div>
+            </section>
+
+          </div>
+
+          <div class="col-12 col-xl-5">
+            <section class="card seguridad-ajuste" aria-labelledby="titulo-token">
+              <div class="card-body">
+                <header class="seguridad-ajuste__encabezado">
+                  <span class="seguridad-ajuste__icono" aria-hidden="true">
+                    <span class="material-symbols-outlined">token</span>
+                  </span>
+                  <div>
+                    <h2 id="titulo-token">Token de API</h2>
+                    <p>Verifica una llave para generar un token temporal, válido por cinco minutos o hasta cerrar sesión.</p>
+                  </div>
+                </header>
+                <button class="btn btn-primary" data-emitir-token type="button">Generar token</button>
+                <div class="mt-3" data-token-contenedor hidden>
+                  <label class="form-label" for="token-api">Token Bearer</label>
+                  <textarea class="form-control font-monospace mb-2" id="token-api" rows="4" data-token-valor spellcheck="false" readonly></textarea>
+                  <button class="btn btn-outline-secondary btn-sm" data-copiar-token type="button">Copiar token</button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="col-12">
+            <section class="card seguridad-ajuste" aria-labelledby="titulo-sesiones">
+              <div class="card-body">
+                <header class="seguridad-ajuste__encabezado">
+                  <span class="seguridad-ajuste__icono" aria-hidden="true">
+                    <span class="material-symbols-outlined">devices</span>
+                  </span>
+                  <div>
+                    <h2 id="titulo-sesiones">Sesiones activas</h2>
+                    <p>Revisa los navegadores con acceso a tu cuenta y cierra los que ya no uses.</p>
+                  </div>
+                </header>
+                <ul class="list-group list-group-flush seguridad-ajuste__lista seguridad-ajuste__sesiones">
+                  <li class="list-group-item px-0 d-flex flex-wrap align-items-center gap-2" th:each="sesion : ${sesiones}">
+                    <div class="me-auto text-break">
+                      <strong th:if="${sesion.actual}">Sesión actual</strong>
+                      <span class="d-block small" th:text="${sesion.navegador}">Navegador</span>
+                      <small class="text-body-secondary" th:text="|Última actividad ${sesion.ultimoAcceso}|"></small>
+                    </div>
+                    <form method="post" th:action="@{/usuarios/seguridad/sesiones/{id}/revocar(id=${sesion.id})}"
+                      th:aria-label="${sesion.actual} ? 'Cerrar sesión actual' : 'Revocar sesión activa'">
+                      <button class="btn btn-outline-secondary btn-sm" type="submit" th:text="${sesion.actual} ? 'Cerrar esta sesión' : 'Revocar'">Revocar</button>
+                    </form>
+                  </li>
+                </ul>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div th:replace="~{fragments/scripts :: scripts}"></div>
+  <script type="module" th:src="@{/js/usuarios/seguridad.js}"></script>
+</body>
+
+</html>

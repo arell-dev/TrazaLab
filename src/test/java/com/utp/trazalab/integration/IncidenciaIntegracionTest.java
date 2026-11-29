@@ -4,20 +4,25 @@ import com.utp.trazalab.trazabilidad.dto.IncidenciaRegistradaDto;
 import com.utp.trazalab.trazabilidad.model.CausaIncidencia;
 import com.utp.trazalab.trazabilidad.model.EstadoIncidencia;
 import com.utp.trazalab.trazabilidad.model.Incidencia;
+import com.utp.trazalab.trazabilidad.model.ResultadoDiagnostico;
+import com.utp.trazalab.usuarios.security.IdentidadSesion;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.util.HtmlUtils;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -47,14 +52,33 @@ class IncidenciaIntegracionTest extends BaseIntegracion {
 
     @Test
     void rechazaDescripcionVaciaSinGuardar() {
-        assertThrows(IllegalArgumentException.class, () -> servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "  "));
+        assertThrows(IllegalArgumentException.class, () -> registrarIncidencia(computadora.getCodigoQr(), "  ", null));
         assertEquals(0, incidencias.count());
+    }
+
+    @Test
+    void elServicioCompruebaLaCuentaYRestringeCambiosTecnicosAlRolAutorizado() {
+        Integer catalogo = tipoFallaPredeterminado().getId();
+        var identidadDiscordante = new IdentidadSesion(UUID.randomUUID(), tecnico.getId(), reportante.getCorreo());
+        assertThrows(AccessDeniedException.class, () -> como(identidadDiscordante, reportante.getRol().getNombre(),
+                () -> servicio.registrar(computadora.getCodigoQr(), "Reporte con identidad discordante.", catalogo, null)));
+        assertEquals(0, incidencias.count());
+
+        int id = registrarConClasificacionPredeterminada("Reporte pendiente de revisión.").id();
+        assertThrows(AccessDeniedException.class, () -> como(reportante,
+                () -> servicio.revisar(id, "Edición sin permiso.", EstadoIncidencia.ATENDIDA, catalogo, null)));
+        assertThrows(AccessDeniedException.class, () -> como(reportante,
+                () -> servicio.diagnosticar(id, CausaIncidencia.COMPONENTE, ResultadoDiagnostico.FALLA_CONFIRMADA,
+                        "Diagnóstico sin permiso.", null, catalogo, null)));
+        assertThrows(AccessDeniedException.class, () -> como(reportante,
+                () -> servicio.archivar(id, "Archivo sin permiso.")));
+        assertEquals("REGISTRADA", servicio.consultarDetalle(id).estado());
     }
 
     @Test
     void conservaElSintomaReportadoYResuelveConfiguracionSinCrearUnaFalla() throws Exception {
         Integer tipoFallaId = tiposFalla.findAll().getFirst().getId();
-        int id = servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "El teclado no funciona.", tipoFallaId).id();
+        int id = registrarIncidencia(computadora.getCodigoQr(), "El teclado no funciona.", tipoFallaId).id();
         String ruta = "/incidencias/" + id;
         var sesionTecnica = user(tecnico.getCorreo()).authorities(new SimpleGrantedAuthority("ROLE_Técnico de Soporte"));
         var sesionDocente = user(reportante.getCorreo()).authorities(new SimpleGrantedAuthority("ROLE_Docente"));
@@ -78,12 +102,17 @@ class IncidenciaIntegracionTest extends BaseIntegracion {
         mockMvc.perform(post(ruta + "/diagnostico").with(sesionTecnica).with(csrf())
                         .param("causa", "SISTEMA_CONFIGURACION").param("resultado", "SIN_FALLA_COMPROBADA")
                         .param("evidencia", "El teclado funcionó al volver a habilitarlo.")
-                        .param("accion", "Se habilitó el teclado en Windows."))
+                        .param("accion", "Se habilitó el teclado en Windows.")
+                        .param("usuarioId", reportante.getId().toString()))
                 .andExpect(redirectedUrl(ruta));
-        var diagnosticada = servicio.consultarDetalle(id);
+        incidencias.flush();
+        var diagnosticada = como(responsable, () -> servicio.consultarDetalle(id));
         assertEquals("CERRADA", diagnosticada.estado());
         assertEquals(CausaIncidencia.SISTEMA_CONFIGURACION, diagnosticada.causa());
         assertEquals(tecnico.getNombres() + " " + tecnico.getApellidos(), diagnosticada.diagnosticadaPor());
+        assertEquals(tecnico.getId(), jdbcTemplate.queryForObject(
+                "SELECT diagnosticada_por_id FROM incidencia WHERE incidencia_id = ?", Integer.class, id));
+        assertNotNull(diagnosticada.fechaDiagnostico());
         assertTrue(diagnosticada.fallas().isEmpty());
     }
 
@@ -99,21 +128,27 @@ class IncidenciaIntegracionTest extends BaseIntegracion {
         mockMvc.perform(post(ruta + "/archivar").with(sesionTecnica).with(csrf()).param("motivo", "Todavía abierta"))
                 .andExpect(status().isOk())
                 .andExpect(model().attributeHasErrors("archivoForm"));
-        assertFalse(servicio.consultarDetalle(id).archivada());
+        assertFalse(como(responsable, () -> servicio.consultarDetalle(id)).archivada());
 
         mockMvc.perform(post(ruta + "/diagnostico").with(sesionTecnica).with(csrf())
                         .param("causa", "ACCION_HUMANA").param("resultado", "SIN_FALLA_COMPROBADA")
                         .param("evidencia", "El encargado confirmó que había retirado el cable.")
                         .param("accion", "Se reconectó y se probó el equipo."))
                 .andExpect(redirectedUrl(ruta));
-        mockMvc.perform(post(ruta + "/archivar").with(sesionTecnica).with(csrf()).param("motivo", "Atención completada."))
+        mockMvc.perform(post(ruta + "/archivar").with(sesionTecnica).with(csrf())
+                        .param("motivo", "Atención completada.")
+                        .param("usuarioId", reportante.getId().toString()))
                 .andExpect(redirectedUrl(ruta));
+        incidencias.flush();
 
-        var archivada = servicio.consultarDetalle(id);
+        var archivada = como(responsable, () -> servicio.consultarDetalle(id));
         assertTrue(archivada.archivada());
         assertEquals("CERRADA", archivada.estado());
         assertEquals("Atención completada.", archivada.motivoArchivo());
         assertEquals(tecnico.getNombres() + " " + tecnico.getApellidos(), archivada.archivadaPor());
+        assertEquals(tecnico.getId(), jdbcTemplate.queryForObject(
+                "SELECT archivada_por_id FROM incidencia WHERE incidencia_id = ?", Integer.class, id));
+        assertNotNull(archivada.fechaArchivo());
         assertEquals(1, incidencias.count());
         mockMvc.perform(get("/incidencias/resultados").with(sesionTecnica))
                 .andExpect(content().string(containsString("data-total=\"0\"")));
@@ -129,7 +164,7 @@ class IncidenciaIntegracionTest extends BaseIntegracion {
     @Test
     void revisaFallasHistoricasConservandoSuIdentidadYTipo() throws Exception {
         int tipoFallaId = tiposFalla.findAll().getFirst().getId();
-        int id = servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Equipo presenta reinicios.", tipoFallaId).id();
+        int id = registrarIncidencia(computadora.getCodigoQr(), "Equipo presenta reinicios.", tipoFallaId).id();
         String ruta = "/incidencias/" + id;
         String insertar = """
                 INSERT INTO falla (incidencia_id, tipo_falla_id, descripcion_tecnica, fecha_registro)
@@ -149,7 +184,7 @@ class IncidenciaIntegracionTest extends BaseIntegracion {
                         .param("evidencia", "El problema se reprodujo con el componente original."))
                 .andExpect(redirectedUrl(ruta));
 
-        var detalle = servicio.consultarDetalle(id);
+        var detalle = como(responsable, () -> servicio.consultarDetalle(id));
         assertEquals(2, detalle.fallas().size());
         assertEquals(porConfirmar, detalle.fallaUnicaId());
         assertTrue(detalle.fallas().stream().anyMatch(falla -> falla.id().equals(porDescartar) && falla.estado().name().equals("DESCARTADA")));
@@ -257,7 +292,7 @@ class IncidenciaIntegracionTest extends BaseIntegracion {
         var clasificaciones = tiposFalla.findAll();
         Integer diagnostico = clasificaciones.getFirst().getId();
         Integer clasificacionNueva = clasificaciones.get(1).getId();
-        Integer id = servicio.registrar(reportante.getId(), computadora.getCodigoQr(), "Descripción inicial.", diagnostico).id();
+        Integer id = registrarIncidencia(computadora.getCodigoQr(), "Descripción inicial.", diagnostico).id();
         confirmarFalla(id, diagnostico);
         String detalle = "/incidencias/" + id;
         var administrador = user("admin-test@trazalab.local").authorities(new SimpleGrantedAuthority("ROLE_Administrador"));

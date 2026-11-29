@@ -4,7 +4,6 @@ import com.utp.trazalab.trazabilidad.dto.FichaEquipoDto;
 import com.utp.trazalab.trazabilidad.dto.HistorialComputadoraDto;
 import com.utp.trazalab.trazabilidad.dto.IncidenciaRegistradaDto;
 import com.utp.trazalab.trazabilidad.dto.IncidenciaDetalleDto;
-import com.utp.trazalab.trazabilidad.dto.IncidenciaSolicitudDto;
 import com.utp.trazalab.trazabilidad.dto.TipoFallaResumenDto;
 import com.utp.trazalab.logging.EventoAplicacion;
 import com.utp.trazalab.logging.LoggingAplicacion;
@@ -18,8 +17,8 @@ import org.springframework.data.domain.Pageable;
 import com.utp.trazalab.trazabilidad.model.EstadoIncidencia;
 import com.utp.trazalab.trazabilidad.model.CausaIncidencia;
 import com.utp.trazalab.trazabilidad.model.ResultadoDiagnostico;
-import com.utp.trazalab.usuarios.dto.UsuarioResumenDto;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -32,22 +31,13 @@ public class IncidenciaService {
         this.logging = logging;
     }
 
-    public IncidenciaRegistradaDto registrar(IncidenciaSolicitudDto solicitud) {
-        return registrar(solicitud, null);
-    }
-
-    public IncidenciaRegistradaDto registrar(IncidenciaSolicitudDto solicitud, Integer tipoFallaId) {
-        return registrar(solicitud, tipoFallaId, null);
-    }
-
-    public IncidenciaRegistradaDto registrar(IncidenciaSolicitudDto solicitud, Integer tipoFallaId, String detalleClasificacionPersonalizada) {
+    public IncidenciaRegistradaDto registrar(String codigoQr, String descripcion, Integer tipoFallaId, String detalleClasificacionPersonalizada) {
         return ejecutar(
                 "incidencia.registrar",
                 "incidencia",
                 () -> servicio.registrar(
-                        solicitud.getUsuarioId(),
-                        solicitud.getCodigoQr(),
-                        solicitud.getDescripcion(),
+                        codigoQr,
+                        descripcion,
                         tipoFallaId,
                         detalleClasificacionPersonalizada),
                 incidencia -> "id=" + incidencia.id(),
@@ -102,40 +92,31 @@ public class IncidenciaService {
                 id -> null);
     }
 
-    public void diagnosticar(Integer incidenciaId, Integer usuarioId, CausaIncidencia causa, ResultadoDiagnostico resultado, String evidencia, String accion, Integer tipoFallaId, Integer fallaHistoricaId) {
+    public void diagnosticar(Integer incidenciaId, CausaIncidencia causa, ResultadoDiagnostico resultado, String evidencia, String accion, Integer tipoFallaId, Integer fallaHistoricaId) {
         ejecutar(
                 "incidencia.diagnosticar",
                 "incidencia",
-                () -> servicio.diagnosticar(incidenciaId, usuarioId, causa, resultado, evidencia, accion, tipoFallaId, fallaHistoricaId),
+                () -> servicio.diagnosticar(incidenciaId, causa, resultado, evidencia, accion, tipoFallaId, fallaHistoricaId),
                 id -> "id=" + id,
                 id -> null);
     }
 
-    public void descartarFallaHistorica(Integer incidenciaId, Integer usuarioId, Integer fallaId, String evidencia) {
+    public void descartarFallaHistorica(Integer incidenciaId, Integer fallaId, String evidencia) {
         ejecutar(
                 "incidencia.falla.descartar",
                 "incidencia",
-                () -> servicio.descartarFallaHistorica(incidenciaId, usuarioId, fallaId, evidencia),
+                () -> servicio.descartarFallaHistorica(incidenciaId, fallaId, evidencia),
                 id -> "id=" + id,
                 id -> null);
     }
 
-    public void archivar(Integer incidenciaId, Integer usuarioId, String motivo) {
+    public void archivar(Integer incidenciaId, String motivo) {
         ejecutar(
                 "incidencia.archivar",
                 "incidencia",
-                () -> servicio.archivar(incidenciaId, usuarioId, motivo),
+                () -> servicio.archivar(incidenciaId, motivo),
                 id -> "id=" + id,
                 id -> null);
-    }
-
-    public UsuarioResumenDto consultarUsuarioAutenticado(String correo) {
-        return ejecutar(
-                "usuario.autenticado",
-                "usuario",
-                () -> servicio.consultarUsuarioAutenticado(correo),
-                usuario -> "id=" + usuario.id(),
-                usuario -> null);
     }
 
     public HistorialComputadoraDto consultarHistorialComputadora(String codigoQr, Pageable pageable) {
@@ -162,6 +143,10 @@ public class IncidenciaService {
             logging.registrar(new EventoAplicacion(
                     accion, recurso, ResultadoEvento.EXITOSO, referencia.apply(resultado), cantidad.apply(resultado), null));
             return resultado;
+        } catch (AccessDeniedException error) {
+            logging.registrar(new EventoAplicacion(
+                    accion, recurso, ResultadoEvento.RECHAZADO, null, null, "permiso"));
+            throw error;
         } catch (IllegalArgumentException error) {
             logging.registrar(new EventoAplicacion(
                     accion, recurso, ResultadoEvento.RECHAZADO, null, null, "validacion"));

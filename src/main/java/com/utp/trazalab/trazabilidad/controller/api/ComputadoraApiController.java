@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/computadoras")
+@RequestMapping({"/api/computadoras", "/api/v1/computadoras"})
 public class ComputadoraApiController {
     private final IncidenciaService servicio;
     private final EquipoService equipos;
@@ -43,7 +43,7 @@ public class ComputadoraApiController {
     }
 
     @GetMapping("/buscar")
-    public List<EquipoSeleccionDto> buscarEquipos(@RequestParam(defaultValue = "") String texto) {
-        return equipos.buscarParaSeleccion(texto);
+    public List<EquipoSeleccionDto> buscarEquipos(@RequestParam(defaultValue = "") String texto, @RequestParam(required = false) Integer ubicacionId) {
+        return equipos.buscarParaSeleccion(texto, ubicacionId);
     }
 }

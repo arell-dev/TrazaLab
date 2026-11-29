@@ -10,7 +10,6 @@ import com.utp.trazalab.trazabilidad.controller.form.IncidenciaEdicionForm;
 import com.utp.trazalab.trazabilidad.controller.form.IncidenciaForm;
 import com.utp.trazalab.trazabilidad.dto.IncidenciaDetalleDto;
 import com.utp.trazalab.trazabilidad.dto.IncidenciaRegistradaDto;
-import com.utp.trazalab.trazabilidad.dto.IncidenciaSolicitudDto;
 import com.utp.trazalab.trazabilidad.model.CausaIncidencia;
 import com.utp.trazalab.trazabilidad.model.EstadoIncidencia;
 import com.utp.trazalab.trazabilidad.model.ResultadoDiagnostico;
@@ -19,8 +18,6 @@ import jakarta.validation.Valid;
 import java.util.Locale;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -80,11 +77,8 @@ public class IncidenciaController {
         }
 
         try {
-            IncidenciaSolicitudDto solicitud = new IncidenciaSolicitudDto();
-            solicitud.setUsuarioId(usuarioId(SecurityContextHolder.getContext().getAuthentication()));
-            solicitud.setCodigoQr(formulario.getCodigoQr());
-            solicitud.setDescripcion(formulario.getDescripcion());
-            servicio.registrar(solicitud, formulario.getTipoFallaId(), formulario.getDetalleClasificacionPersonalizada());
+            servicio.registrar(formulario.getCodigoQr(), formulario.getDescripcion(),
+                    formulario.getTipoFallaId(), formulario.getDetalleClasificacionPersonalizada());
             redireccion.addFlashAttribute("mensajeExito", "Incidencia registrada.");
             return "redirect:/incidencias";
         } catch (EquipoNoEncontradoException error) {
@@ -143,7 +137,7 @@ public class IncidenciaController {
     }
 
     @PostMapping("/{incidenciaId}/diagnostico")
-    public String diagnosticar(@PathVariable Integer incidenciaId, @Valid @ModelAttribute("diagnosticoForm") DiagnosticoIncidenciaForm formulario, BindingResult errores, Authentication autenticacion, Model model, RedirectAttributes redireccion) {
+    public String diagnosticar(@PathVariable Integer incidenciaId, @Valid @ModelAttribute("diagnosticoForm") DiagnosticoIncidenciaForm formulario, BindingResult errores, Model model, RedirectAttributes redireccion) {
         if (formulario.resultado() == ResultadoDiagnostico.SIN_FALLA_COMPROBADA && (formulario.accion() == null || formulario.accion().isBlank())) {
             errores.rejectValue("accion", "incidencia.diagnostico.accion", "Indica la acción que resolvió la incidencia.");
         }
@@ -152,7 +146,8 @@ public class IncidenciaController {
         }
         if (!errores.hasErrors()) {
             try {
-                servicio.diagnosticar(incidenciaId, usuarioId(autenticacion), formulario.causa(), formulario.resultado(), formulario.evidencia(), formulario.accion(), formulario.tipoFallaId(), formulario.fallaId());
+                servicio.diagnosticar(incidenciaId, formulario.causa(), formulario.resultado(),
+                        formulario.evidencia(), formulario.accion(), formulario.tipoFallaId(), formulario.fallaId());
                 String mensaje = formulario.resultado() == ResultadoDiagnostico.SIN_FALLA_COMPROBADA
                         ? "Incidencia cerrada sin falla comprobada."
                         : "Diagnóstico guardado.";
@@ -166,10 +161,10 @@ public class IncidenciaController {
     }
 
     @PostMapping("/{incidenciaId}/fallas/{fallaId}/descartar")
-    public String descartarFalla(@PathVariable Integer incidenciaId, @PathVariable Integer fallaId, @Valid @ModelAttribute("descarteFallaForm") DescarteFallaForm formulario, BindingResult errores, Authentication autenticacion, Model model, RedirectAttributes redireccion) {
+    public String descartarFalla(@PathVariable Integer incidenciaId, @PathVariable Integer fallaId, @Valid @ModelAttribute("descarteFallaForm") DescarteFallaForm formulario, BindingResult errores, Model model, RedirectAttributes redireccion) {
         if (!errores.hasErrors()) {
             try {
-                servicio.descartarFallaHistorica(incidenciaId, usuarioId(autenticacion), fallaId, formulario.evidencia());
+                servicio.descartarFallaHistorica(incidenciaId, fallaId, formulario.evidencia());
                 redireccion.addFlashAttribute("mensajeExito", "Falla histórica descartada.");
                 return "redirect:/incidencias/" + incidenciaId;
             } catch (IllegalArgumentException error) {
@@ -181,10 +176,10 @@ public class IncidenciaController {
     }
 
     @PostMapping("/{incidenciaId}/archivar")
-    public String archivar(@PathVariable Integer incidenciaId, @Valid @ModelAttribute("archivoForm") ArchivoIncidenciaForm formulario, BindingResult errores, Authentication autenticacion, Model model, RedirectAttributes redireccion) {
+    public String archivar(@PathVariable Integer incidenciaId, @Valid @ModelAttribute("archivoForm") ArchivoIncidenciaForm formulario, BindingResult errores, Model model, RedirectAttributes redireccion) {
         if (!errores.hasErrors()) {
             try {
-                servicio.archivar(incidenciaId, usuarioId(autenticacion), formulario.motivo());
+                servicio.archivar(incidenciaId, formulario.motivo());
                 redireccion.addFlashAttribute("mensajeExito", "Incidencia archivada. Sigue disponible en el historial.");
                 return "redirect:/incidencias/" + incidenciaId;
             } catch (IllegalArgumentException error) {
@@ -214,10 +209,6 @@ public class IncidenciaController {
             model.addAttribute("descarteFallaForm", new DescarteFallaForm(null));
         }
         return "incidencias/detalle";
-    }
-
-    private int usuarioId(Authentication autenticacion) {
-        return servicio.consultarUsuarioAutenticado(autenticacion.getName()).id();
     }
 
     private void prepararListado(int pagina, String equipo, String estado, String causa, String archivo, Model model) {

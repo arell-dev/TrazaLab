@@ -69,6 +69,118 @@ body {
   outline-offset: 2px;
 }
 
+.app-sidebar__account {
+  position: relative;
+  padding-top: 1rem;
+  margin-top: auto;
+  border-top: 1px solid var(--trazalab-border);
+}
+
+.app-sidebar__account-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.5rem;
+  color: var(--trazalab-ink);
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.app-sidebar__account-trigger:hover,
+.app-sidebar__account-trigger[aria-expanded="true"] {
+  background: var(--trazalab-muted-surface);
+}
+
+.app-sidebar__account-trigger:focus-visible {
+  outline: 3px solid rgb(181 13 48 / 28%);
+  outline-offset: 2px;
+}
+
+.app-sidebar__account-avatar {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 2.75rem;
+  place-items: center;
+  color: var(--bs-primary);
+  background: var(--trazalab-muted-surface);
+  border-radius: 50%;
+}
+
+.app-sidebar__account-avatar .material-symbols-outlined {
+  font-size: 1.5rem;
+}
+
+.app-sidebar__account-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 0.15rem;
+  line-height: 1.25;
+}
+
+.app-sidebar__account-copy strong {
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-sidebar__account-status {
+  display: block;
+  color: var(--trazalab-ink-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.app-sidebar__account-chevron {
+  flex: 0 0 auto;
+  color: var(--trazalab-ink-muted);
+  font-size: 1.2rem;
+}
+
+.app-sidebar__account-menu {
+  width: 100%;
+  max-height: min(50vh, 16rem);
+  overflow-y: auto;
+  padding: 0.5rem;
+  border-color: var(--trazalab-border);
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 12%);
+}
+
+.app-sidebar__account-menu .dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  color: var(--trazalab-ink);
+  border-radius: var(--bs-border-radius);
+}
+
+.app-sidebar__account-menu .dropdown-item:hover,
+.app-sidebar__account-menu .dropdown-item:focus-visible,
+.app-sidebar__account-menu .dropdown-item.active {
+  color: var(--bs-primary-text-emphasis);
+  background: var(--bs-primary-bg-subtle);
+}
+
+.app-sidebar__account-menu .dropdown-item:focus-visible {
+  outline: 2px solid var(--trazalab-action);
+  outline-offset: -2px;
+}
+
+.app-sidebar__account-menu .dropdown-item .material-symbols-outlined {
+  flex: 0 0 1.25rem;
+  font-size: 1.2rem;
+}
+
+.app-sidebar__account-menu form {
+  margin: 0;
+}
+
 /* Contenido y paneles */
 .app-main {
   flex: 1;
@@ -105,7 +217,7 @@ body {
 
 .app-header__account {
   display: flex;
-  min-width: 0;
+  min-inline-size: 0;
   align-items: center;
   gap: 0.75rem;
 }
@@ -127,7 +239,7 @@ body {
 
 .app-header__account-copy {
   display: grid;
-  min-width: 0;
+  min-inline-size: 0;
   gap: 0.15rem;
   line-height: 1.25;
 }
@@ -265,6 +377,10 @@ body {
   --bs-btn-active-bg: var(--trazalab-action-hover);
   --bs-btn-active-border-color: var(--trazalab-action-hover);
   --bs-btn-focus-shadow-rgb: 181, 13, 48;
+  --bs-btn-disabled-color: var(--bs-primary-text-emphasis);
+  --bs-btn-disabled-bg: var(--bs-primary-bg-subtle);
+  --bs-btn-disabled-border-color: var(--bs-primary-bg-subtle);
+  --bs-btn-disabled-opacity: 1;
 }
 
 .btn-secondary,
@@ -303,6 +419,105 @@ body {
   box-shadow: 0 0 0 0.15rem rgb(181 13 48 / 12%);
 }
 
+.seguridad-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.75rem;
+}
+
+.seguridad-encabezado__texto {
+  flex: 1 1 26rem;
+}
+
+.seguridad-encabezado__etiqueta {
+  margin-bottom: 0.35rem;
+  color: var(--bs-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.seguridad-encabezado__texto h1 {
+  margin-bottom: 0.4rem;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+}
+
+.seguridad-encabezado__texto > p:last-child {
+  max-width: 64ch;
+  margin-bottom: 0;
+  color: var(--bs-secondary-color);
+  line-height: 1.55;
+}
+
+.seguridad-verificar {
+  min-height: 3rem;
+  gap: 0.5rem;
+  white-space: normal;
+}
+
+.seguridad-verificar .material-symbols-outlined {
+  flex: 0 0 auto;
+  font-size: 1.2rem;
+}
+
+.seguridad-ajuste {
+  border-color: var(--trazalab-border);
+  border-radius: 0.75rem;
+  background: var(--trazalab-surface);
+}
+
+.seguridad-ajuste .card-body {
+  padding: clamp(1.15rem, 2.3vw, 1.5rem);
+}
+
+.seguridad-ajuste__encabezado {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.seguridad-ajuste__icono {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 2.75rem;
+  place-items: center;
+  color: var(--bs-primary);
+  background: var(--bs-primary-bg-subtle);
+  border-radius: 0.625rem;
+}
+
+.seguridad-ajuste__icono .material-symbols-outlined {
+  font-size: 1.35rem;
+}
+
+.seguridad-ajuste__encabezado h2 {
+  margin-bottom: 0.25rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.seguridad-ajuste__encabezado p {
+  margin-bottom: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.seguridad-ajuste__lista .list-group-item {
+  padding-block: 0.8rem;
+  border-color: var(--trazalab-border);
+}
+
+.seguridad-ajuste__sesiones {
+  margin-bottom: 0;
+}
+
 /* Mensajes y registro por pasos */
 .incidencia-descripcion {
   min-width: 15rem;
@@ -319,12 +534,21 @@ body {
   z-index: 1080;
 }
 
+.app-toast-container[popover] {
+  inset: auto 0 0 auto;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
 [data-error-campo][hidden] {
   display: none !important;
 }
 
 .app-toast {
   min-width: min(24rem, calc(100vw - 2rem));
+  background-color: var(--bs-body-bg);
   border: 1px solid var(--trazalab-border);
   box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 12%);
 }
@@ -652,6 +876,11 @@ body {
     outline-color: var(--trazalab-action);
   }
 
+  .app-sidebar__account {
+    flex: 0 0 auto;
+    padding: 0.75rem;
+  }
+
   .app-main {
     padding-bottom: 0;
   }
@@ -679,7 +908,7 @@ body {
   }
 
   .app-header__account-location {
-    overflow-wrap: anywhere;
+    white-space: nowrap;
     font-size: 0.7rem;
   }
 
@@ -695,6 +924,19 @@ body {
 }
 
 @media (max-width: 767.98px) {
+  .seguridad-encabezado {
+    align-items: stretch;
+    margin-bottom: 1.5rem;
+  }
+
+  .seguridad-encabezado__texto {
+    flex-basis: 100%;
+  }
+
+  .seguridad-verificar {
+    width: 100%;
+  }
+
   .page-heading h1 {
     font-size: 1.65rem;
   }

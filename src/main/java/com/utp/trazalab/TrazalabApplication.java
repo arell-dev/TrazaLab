@@ -23,6 +23,9 @@ public class TrazalabApplication {
                 LOGGER.error("No se pudo iniciar TrazaLab.", fallido.getException());
             }
         });
-        aplicacion.run(args);
+        var contexto = aplicacion.run(args);
+        if (contexto.getEnvironment().matchesProfiles("operacion-seguridad")) {
+            contexto.close();
+        }
     }
 }

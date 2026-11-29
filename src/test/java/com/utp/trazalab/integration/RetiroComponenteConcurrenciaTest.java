@@ -25,6 +25,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -54,12 +56,13 @@ class RetiroComponenteConcurrenciaTest {
     @MockitoSpyBean private AsignacionComponenteRepository asignaciones;
 
     @Test
+    @WithMockUser(username = "tecnico@prueba.local", authorities = "ROLE_Técnico de Soporte")
     void retirosSimultaneosRegistranUnaSolaIntervencion() throws Exception {
         Rol rol = roles.findByNombreIgnoreCase("Técnico de Soporte").orElseThrow();
-        Usuario tecnico = usuarios.saveAndFlush(new Usuario(rol, "Tecnico", "Prueba", "tecnico@prueba.local", "activo"));
+        usuarios.saveAndFlush(new Usuario(rol, "Tecnico", "Prueba", "tecnico@prueba.local", "activo"));
         Ubicacion ubicacion = ubicaciones.findByNombreIgnoreCaseAndSede_NombreIgnoreCase("A0301", "UTP Sede Piura").orElseThrow();
         Computadora computadora = computadoras.saveAndFlush(new Computadora("QR-CONCURRENCIA", "SERIE-CONCURRENCIA", "HP", "Mini", ubicacion, EstadoComputadora.OPERATIVA));
-        mantenimientos.registrar(tecnico.getId(), computadora.getCodigoQr(), "preventivo", null, "Instalación inicial", "instalado", null, "Memoria", "RAM", "RAM-CONCURRENCIA");
+        mantenimientos.registrar(computadora.getCodigoQr(), "preventivo", null, "Instalación inicial", "instalado", null, "Memoria", "RAM", "RAM-CONCURRENCIA");
         CountDownLatch preparados = new CountDownLatch(2);
         CountDownLatch iniciar = new CountDownLatch(1);
         CyclicBarrier antesDelRetiro = new CyclicBarrier(2);
@@ -68,9 +71,9 @@ class RetiroComponenteConcurrenciaTest {
             return invocacion.callRealMethod();
         }).when(asignaciones).retirarDeComputadora(any(), any(), any());
 
-        try (var ejecutor = Executors.newFixedThreadPool(2)) {
-            var primero = ejecutor.submit(() -> retirar(tecnico.getId(), computadora.getCodigoQr(), preparados, iniciar));
-            var segundo = ejecutor.submit(() -> retirar(tecnico.getId(), computadora.getCodigoQr(), preparados, iniciar));
+        try (var ejecutor = new DelegatingSecurityContextExecutorService(Executors.newFixedThreadPool(2))) {
+            var primero = ejecutor.submit(() -> retirar(computadora.getCodigoQr(), preparados, iniciar));
+            var segundo = ejecutor.submit(() -> retirar(computadora.getCodigoQr(), preparados, iniciar));
             assertTrue(preparados.await(10, TimeUnit.SECONDS));
             iniciar.countDown();
             assertEquals(1, (primero.get(20, TimeUnit.SECONDS) ? 1 : 0) + (segundo.get(20, TimeUnit.SECONDS) ? 1 : 0));
@@ -81,13 +84,13 @@ class RetiroComponenteConcurrenciaTest {
         assertEquals(2, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM mantenimiento", Integer.class));
     }
 
-    private boolean retirar(Integer usuarioId, String codigoQr, CountDownLatch preparados, CountDownLatch iniciar) throws InterruptedException {
+    private boolean retirar(String codigoQr, CountDownLatch preparados, CountDownLatch iniciar) throws InterruptedException {
         preparados.countDown();
         if (!iniciar.await(10, TimeUnit.SECONDS)) {
             throw new IllegalStateException("No se iniciaron los retiros concurrentes.");
         }
         try {
-            mantenimientos.registrar(usuarioId, codigoQr, "preventivo", null, "Retiro concurrente", "retirado", "RAM-CONCURRENCIA", null, null, null);
+            mantenimientos.registrar(codigoQr, "preventivo", null, "Retiro concurrente", "retirado", "RAM-CONCURRENCIA", null, null, null);
             return true;
         } catch (ConflictoNegocioException error) {
             assertEquals("El componente ya no está instalado en el equipo indicado.", error.getMessage());

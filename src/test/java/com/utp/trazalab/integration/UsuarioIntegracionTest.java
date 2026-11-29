@@ -70,7 +70,7 @@ class UsuarioIntegracionTest extends BaseIntegracion {
 
     @Test
     @WithAnonymousUser
-    void loginCorrectoRedirigeAlPanelDeDisponibilidad() throws Exception {
+    void cuentaSinLlavesPuedeIngresarYConfigurarlasEnSeguridad() throws Exception {
         mockMvc.perform(post("/usuarios/login")
                         .with(csrf())
                         .param("username", "admin-test@trazalab.local")

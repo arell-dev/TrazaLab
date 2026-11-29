@@ -16,11 +16,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.transaction.TestTransaction;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -63,13 +66,15 @@ class MantenimientoIntegracionTest extends BaseIntegracion {
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/mantenimientos").with(sesionAdministradora).with(csrf())
                         .param("codigoQr", computadora.getCodigoQr()).param("tipo", "preventivo")
-                        .param("descripcion", "Mantenimiento registrado por administrador."))
+                        .param("descripcion", "Mantenimiento registrado por administrador.")
+                        .param("usuarioId", tecnico.getId().toString()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("/mantenimientos/*"))
                 .andExpect(flash().attribute("mensajeExito", "Mantenimiento guardado."));
         assertEquals(administrador.getId(), jdbcTemplate.queryForObject(
                 "SELECT usuario_id FROM mantenimiento WHERE descripcion = ?", Integer.class,
                 "Mantenimiento registrado por administrador."));
+        assertNotNull(jdbcTemplate.queryForObject("SELECT fecha FROM mantenimiento", LocalDateTime.class));
     }
 
     @Test
@@ -101,8 +106,7 @@ class MantenimientoIntegracionTest extends BaseIntegracion {
     void registraMantenimientoSinCambiarEstadoNiCerrarIncidencia() throws Exception {
         IncidenciaRegistradaDto incidencia = registrarConClasificacionPredeterminada("Pantalla intermitente.");
 
-        servicioMantenimiento.registrar(
-                tecnico.getId(),
+        como(tecnico, () -> servicioMantenimiento.registrar(
                 computadora.getCodigoQr(),
                 "preventivo",
                 null,
@@ -111,7 +115,7 @@ class MantenimientoIntegracionTest extends BaseIntegracion {
                 null,
                 null,
                 null,
-                null);
+                null));
 
         assertEquals("operativa", jdbcTemplate.queryForObject(
                 "SELECT estado FROM computadora WHERE computadora_id = ?", String.class, computadora.getId()));
@@ -126,14 +130,14 @@ class MantenimientoIntegracionTest extends BaseIntegracion {
 
     @Test
     void instalarYReemplazarComponenteMantieneHistorialDeAsignaciones() {
-        servicioMantenimiento.registrar(
-                tecnico.getId(), computadora.getCodigoQr(), "preventivo", null, "Instalación inicial.",
-                "instalado", null, "Memoria 8 GB", "RAM", "RAM-OLD");
+        como(tecnico, () -> servicioMantenimiento.registrar(
+                computadora.getCodigoQr(), "preventivo", null, "Instalación inicial.",
+                "instalado", null, "Memoria 8 GB", "RAM", "RAM-OLD"));
         Componente anterior = componentes.findByNumeroSerieIgnoreCase("RAM-OLD").orElseThrow();
 
-        servicioMantenimiento.registrar(
-                tecnico.getId(), computadora.getCodigoQr(), "preventivo", null, "Se reemplazó la memoria.",
-                "reemplazado", "RAM-OLD", "Memoria 16 GB", "RAM", "RAM-NEW");
+        como(tecnico, () -> servicioMantenimiento.registrar(
+                computadora.getCodigoQr(), "preventivo", null, "Se reemplazó la memoria.",
+                "reemplazado", "RAM-OLD", "Memoria 16 GB", "RAM", "RAM-NEW"));
 
         assertEquals(1, jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM computadora_componente "
@@ -155,22 +159,22 @@ class MantenimientoIntegracionTest extends BaseIntegracion {
     @Test
     void mantenimientoCorrectivoExigeFallaDelMismoEquipo() {
         Integer tipoFallaId = tiposFalla.findAllByOrderByCategoria_NombreAscNombreAsc().getFirst().getId();
-        IncidenciaRegistradaDto incidencia = servicio.registrar(
-                reportante.getId(), computadora.getCodigoQr(), "Falla para correctivo.", tipoFallaId);
+        IncidenciaRegistradaDto incidencia = registrarIncidencia(
+                computadora.getCodigoQr(), "Falla para correctivo.", tipoFallaId);
         Integer fallaId = confirmarFalla(incidencia.id(), tipoFallaId);
 
         Ubicacion otraUbicacion = ubicaciones.saveAndFlush(new Ubicacion("LAB-OTRO", "Equipo separado", sedePiura, "Torre A", 4, "LABORATORIO"));
         Computadora otroEquipo = computadoras.saveAndFlush(new Computadora(
                 "QR-TEST-002", "SERIE-TEST-002", "Dell", "OptiPlex", otraUbicacion, EstadoComputadora.OPERATIVA));
 
-        assertThrows(IllegalArgumentException.class, () -> servicioMantenimiento.registrar(
-                tecnico.getId(), otroEquipo.getCodigoQr(), "correctivo", fallaId, "Correctivo cruzado.",
-                null, null, null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> como(tecnico, () -> servicioMantenimiento.registrar(
+                otroEquipo.getCodigoQr(), "correctivo", fallaId, "Correctivo cruzado.",
+                null, null, null, null, null)));
         assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM mantenimiento", Integer.class));
 
-        servicioMantenimiento.registrar(
-                tecnico.getId(), computadora.getCodigoQr(), "correctivo", fallaId, "Correctivo asociado.",
-                null, null, null, null, null);
+        como(tecnico, () -> servicioMantenimiento.registrar(
+                computadora.getCodigoQr(), "correctivo", fallaId, "Correctivo asociado.",
+                null, null, null, null, null));
         assertEquals(fallaId, jdbcTemplate.queryForObject(
                 "SELECT falla_id FROM mantenimiento", Integer.class));
         assertEquals(incidencia.id(), jdbcTemplate.queryForObject("SELECT incidencia_id FROM mantenimiento", Integer.class));
@@ -179,8 +183,8 @@ class MantenimientoIntegracionTest extends BaseIntegracion {
     @Test
     void abreYRegistraUnCorrectivoDesdeLaIncidenciaConFallaUnica() throws Exception {
         Integer tipoFallaId = tiposFalla.findAllByOrderByCategoria_NombreAscNombreAsc().getFirst().getId();
-        IncidenciaRegistradaDto origen = servicio.registrar(
-                reportante.getId(), computadora.getCodigoQr(), "Falla inicial del equipo.", tipoFallaId);
+        IncidenciaRegistradaDto origen = registrarIncidencia(
+                computadora.getCodigoQr(), "Falla inicial del equipo.", tipoFallaId);
         IncidenciaRegistradaDto posterior = registrarConClasificacionPredeterminada("Incidencia posterior.");
         Integer fallaId = confirmarFalla(origen.id(), tipoFallaId);
         jdbcTemplate.update("""
@@ -256,8 +260,8 @@ class MantenimientoIntegracionTest extends BaseIntegracion {
                         .param("tipo", "preventivo").param("descripcion", "Se limpió el sistema de ventilación."))
                 .andExpect(redirectedUrlPattern("/mantenimientos/*"));
 
-        assertEquals("CERRADA", servicio.consultarDetalle(origen).estado());
-        assertEquals("REGISTRADA", servicio.consultarDetalle(otra).estado());
+        assertEquals("CERRADA", como(responsable, () -> servicio.consultarDetalle(origen)).estado());
+        assertEquals("REGISTRADA", como(responsable, () -> servicio.consultarDetalle(otra)).estado());
         assertEquals(origen, jdbcTemplate.queryForObject("SELECT incidencia_id FROM mantenimiento", Integer.class));
         assertNull(jdbcTemplate.queryForObject("SELECT falla_id FROM mantenimiento", Integer.class));
         assertEquals("operativa", jdbcTemplate.queryForObject(
@@ -322,7 +326,7 @@ class MantenimientoIntegracionTest extends BaseIntegracion {
                 .andExpect(status().isOk())
                 .andExpect(model().attributeHasErrors("registroMantenimiento"));
         assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM mantenimiento", Integer.class));
-        assertEquals("REGISTRADA", servicio.consultarDetalle(origen).estado());
+        assertEquals("REGISTRADA", como(responsable, () -> servicio.consultarDetalle(origen)).estado());
     }
 
     @Test
@@ -333,9 +337,9 @@ class MantenimientoIntegracionTest extends BaseIntegracion {
         TestTransaction.end();
 
         try {
-            assertThrows(IllegalArgumentException.class, () -> servicioMantenimiento.registrar(
-                    tecnico.getId(), computadora.getCodigoQr(), "preventivo", null, id, "Intervención con serie repetida.",
-                    "instalado", null, "Memoria nueva", "RAM", "RAM-ROLLBACK"));
+            assertThrows(IllegalArgumentException.class, () -> como(tecnico, () -> servicioMantenimiento.registrar(
+                    computadora.getCodigoQr(), "preventivo", null, id, "Intervención con serie repetida.",
+                    "instalado", null, "Memoria nueva", "RAM", "RAM-ROLLBACK")));
             assertEquals("REGISTRADA", servicio.consultarDetalle(id).estado());
             assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM mantenimiento WHERE computadora_id = ?",
                     Integer.class, computadora.getId()));
@@ -345,10 +349,21 @@ class MantenimientoIntegracionTest extends BaseIntegracion {
             jdbcTemplate.update("DELETE FROM incidencia WHERE incidencia_id = ?", id);
             jdbcTemplate.update("DELETE FROM componente WHERE componente_id = ?", componenteId);
             jdbcTemplate.update("DELETE FROM computadora WHERE codigo_qr IN (?, ?)", computadora.getCodigoQr(), "QR-LEGACY-001");
-            jdbcTemplate.update("DELETE FROM usuario WHERE correo IN (?, ?, ?)", reportante.getCorreo(), tecnico.getCorreo(), "admin-test@trazalab.local");
+            jdbcTemplate.update("DELETE FROM usuario WHERE correo IN (?, ?, ?, ?)",
+                    reportante.getCorreo(), tecnico.getCorreo(), responsable.getCorreo(), "admin-test@trazalab.local");
             jdbcTemplate.update("DELETE FROM ubicacion WHERE nombre = 'LAB-TEST'");
             TestTransaction.flagForCommit();
         }
+    }
+
+    @Test
+    @WithMockUser(username = "docente@prueba.local", authorities = "ROLE_Administrador")
+    void servicioRechazaUnaAutoridadQueYaNoCoincideConElRolActual() {
+        assertThrows(AccessDeniedException.class, () -> servicioMantenimiento.consultarDatosEquipo(computadora.getCodigoQr(), null));
+        assertThrows(AccessDeniedException.class, () -> servicioMantenimiento.registrar(
+                computadora.getCodigoQr(), "preventivo", null, "Intervención sin permiso.",
+                null, null, null, null, null));
+        assertEquals(0, mantenimientos.count());
     }
 
     @Test

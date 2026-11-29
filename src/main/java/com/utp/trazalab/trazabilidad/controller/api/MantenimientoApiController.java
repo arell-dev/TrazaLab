@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/mantenimientos")
+@RequestMapping({"/api/mantenimientos", "/api/v1/mantenimientos"})
 public class MantenimientoApiController {
     private final MantenimientoService mantenimientos;
 

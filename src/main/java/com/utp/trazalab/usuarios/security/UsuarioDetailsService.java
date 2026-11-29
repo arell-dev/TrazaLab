@@ -1,7 +1,7 @@
 package com.utp.trazalab.usuarios.security;
 
-import com.utp.trazalab.usuarios.model.Usuario;
-import com.utp.trazalab.usuarios.repository.UsuarioRepository;
+import java.util.List;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -10,22 +10,36 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class UsuarioDetailsService implements UserDetailsService {
-    private final UsuarioRepository usuarios;
+    static final String PENDIENTE = "SEGUNDO_FACTOR_PENDIENTE";
 
-    public UsuarioDetailsService(UsuarioRepository usuarios) {
-        this.usuarios = usuarios;
+    private final CuentasSeguridad cuentas;
+
+    public UsuarioDetailsService(CuentasSeguridad cuentas) {
+        this.cuentas = cuentas;
     }
 
     @Override
     public UserDetails loadUserByUsername(String correo) {
-        Usuario usuario = usuarios.findByCorreoIgnoreCase(correo)
-                .filter(cuenta -> "activo".equalsIgnoreCase(cuenta.getEstado()))
-                .filter(cuenta -> cuenta.getPasswordHash() != null && !cuenta.getPasswordHash().isBlank())
+        return cuentas.porCorreo(correo).map(CuentaContrasena::new)
                 .orElseThrow(() -> new UsernameNotFoundException("Correo o contraseña incorrectos."));
+    }
 
-        return User.withUsername(usuario.getCorreo())
-                .password(usuario.getPasswordHash())
-                .authorities("ROLE_" + usuario.getRol().getNombre())
-                .build();
+    public static final class CuentaContrasena extends User {
+        private final int usuarioId;
+        private final long version;
+
+        private CuentaContrasena(CuentasSeguridad.Cuenta cuenta) {
+            super(cuenta.correo(), cuenta.hash(), List.of(new SimpleGrantedAuthority(PENDIENTE)));
+            this.usuarioId = cuenta.usuarioId();
+            this.version = cuenta.version();
+        }
+
+        public int usuarioId() {
+            return usuarioId;
+        }
+
+        public long version() {
+            return version;
+        }
     }
 }
