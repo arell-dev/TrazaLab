@@ -1,6 +1,6 @@
 # Arquitectura de TrazaLab
 
-El [diagrama editable de arquitectura](Diagrama%20Arquitectura%20y%20Trazabilidad.drawio) refleja los módulos web, servicios, persistencia y comprobaciones de salud de la estructura actual. La integración con el agente de monitoreo figura como propuesta pendiente. Se verificaron su estructura XML, referencias internas y presentación de sus tres páginas en draw.io.
+El [diagrama editable de arquitectura](Diagrama%20Arquitectura%20y%20Trazabilidad.drawio) refleja los módulos web, servicios, persistencia y comprobaciones de salud de la estructura actual. El agente complementario tiene una demo independiente en Rust; la integración autenticada con el backend sigue pendiente. Se verificaron la estructura XML, las referencias internas y la presentación de sus tres páginas en draw.io.
 
 ## Criterio de diseño
 
@@ -78,7 +78,8 @@ static/
 | `trazabilidad` | Disponibilidad, QR, incidencias, historial, fallas y mantenimientos | Flujos web y API en el código |
 | `reportes` | Consulta y exportación de recurrencias | CSV, XLSX y PDF para fallas clasificadas |
 | `app`, `config`, `exception`, `logging` | Arranque, reloj, errores y eventos transversales | Implementación compartida |
-| Integración con agente | Recibir información de una aplicación independiente | Diseñado; contrato pendiente |
+| Demo del agente `Proyecto/trazalab-monitor` | Recolección local en Windows y visualización de CPU, GPU, RAM, disco y red del equipo y del proceso | Implementada como demo local en Rust; API HTTP solo en `127.0.0.1`; no envía información al backend |
+| Integración con agente | Recibir observaciones del agente por la API Spring Boot | Diseñada; contrato, autenticación y autorización pendientes |
 
 ## Autenticación y autorización
 
