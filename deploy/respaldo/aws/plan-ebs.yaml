@@ -1,5 +1,13 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Respaldo diario del volumen de PostgreSQL de TrazaLab en AWS Backup.
+Description: Respaldo diario del volumen EBS persistente de PostgreSQL con AWS Backup, sin depender de que EC2 esté encendida.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref:
+      - at: deploy/respaldo/README.md
+        has: alcance, horario, permisos del rol y límites de recuperación
+        scope: AWS Backup diario para PostgreSQL
 
 Parameters:
   VolumenPostgresql:
