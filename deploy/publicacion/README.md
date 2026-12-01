@@ -5,7 +5,7 @@ Los workflows están en .github/workflows/ci.yml y release.yml. La publicación 
 ## Publicar una versión
 
 1. Integra los cambios en `main` y espera que la CI termine correctamente. Un push a `main` ejecuta CI, pero no despliega.
-2. Elige una versión SemVer mayor que la última Release estable y apunta la etiqueta a un commit integrado en `main`. La última Release estable es `v0.2.2`.
+2. Elige una versión SemVer mayor que la última Release estable y apunta la etiqueta a un commit integrado en `main`. La última Release estable es `v0.2.21`.
 3. Desde `main`, crea y publica una etiqueta Git firmada:
 
     git switch main
@@ -80,5 +80,7 @@ La release estable `v0.1.0` se publicó el 29/11/2026 desde `baa636e30f2fc2be775
 La release estable `v0.2.0` se publicó desde el commit integrado `e4edf6ef90e9f55e0f598c761ce7a7b8915876ab`, mediante [el run 46578167902](https://github.com/arell-dev/TrazaLab/actions/runs/46578167902). CI, Maven/Testcontainers, compilación del panel, Docker y smoke test con PostgreSQL 16 finalizaron correctamente. ECR publicó la imagen inmutable `sha256:67404362b3affce673ddb175ff31d13acc9b2274bbed810e24e518dfed26d4e1`; SSM `cb5804da-7a11-4832-a6c3-ed9ab2550e91` terminó en `Success`. El comando verificó y restauró un respaldo cifrado, completó los rollouts de PostgreSQL y TrazaLab y confirmó `/health`, `/db-health` y `/api/health`. Después, las tres rutas públicas respondieron HTTP 200. La Release [v0.2.0](https://github.com/arell-dev/TrazaLab/releases/tag/v0.2.0) se creó tras la confirmación de AWS.
 
 La release estable `v0.2.2` se publicó el 01/12/2026 desde el commit integrado `22d2881c30b11de3bc0264e58b20dae1d9330435`, mediante [el run 46618371090](https://github.com/arell-dev/TrazaLab/actions/runs/46618371090). La CI, Maven/Testcontainers, la compilación del panel, Docker y el smoke test con PostgreSQL 16 finalizaron correctamente. ECR publicó el digest inmutable `sha256:c4e42f833498efc456c4e4a81b9acc2addf81759ecc5794d30a1e92935c1ebdf`; el comando SSM `7c93a0bb-f168-4f57-918e-4e7ee96fec43` confirmó el despliegue y el workflow creó la Release [v0.2.2](https://github.com/arell-dev/TrazaLab/releases/tag/v0.2.2) después de verificar AWS. La versión Maven permaneció en `0.0.1-SNAPSHOT`.
+
+La release estable [v0.2.21](https://github.com/arell-dev/TrazaLab/releases/tag/v0.2.21) se publicó el 01/12/2026 desde `fddbe2be8579b48e49d0e8e5284319c91aac0c16`. El [primer intento](https://github.com/arell-dev/TrazaLab/actions/runs/46624840858) falló antes de enviar SSM porque el coordinador estaba ocupado; tras comprobar que estaba libre, el [reintento 46626517723](https://github.com/arell-dev/TrazaLab/actions/runs/46626517723) terminó correctamente. El digest publicado fue `sha256:10c4f7f6ddec87a15271688b6598438e3500269adae5e170fca17b5c80507895`. SSM `9981a770-8ecf-401f-8bce-4ba6db4d9d8c` confirmó con código 0 el respaldo cifrado y su restauración, los rollouts de PostgreSQL y TrazaLab y los tres endpoints. GitHub informó un bypass de la regla de creación de etiqueta al publicarla.
 
 La validación desde la red universitaria comprobó que el panel y la aplicación son accesibles, y que funcionan el inicio de sesión y la consulta de datos. El encendido real desde el panel sigue pendiente de comprobación.
