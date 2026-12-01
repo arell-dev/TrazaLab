@@ -4,20 +4,21 @@ Los workflows están en .github/workflows/ci.yml y release.yml. La publicación 
 
 ## Publicar una versión
 
-1. Integra los cambios en main y espera que la CI termine correctamente. Un push a main ejecuta CI, pero no despliega.
-2. Usa una versión SemVer mayor que la última Release estable; la etiqueta debe apuntar a un commit ya integrado en main. Para esta publicación se autorizó `v0.0.11` después de `v0.0.1`.
-3. Desde main, crea y publica la etiqueta Git. Para esta publicación:
+1. Integra los cambios en `main` y espera que la CI termine correctamente. Un push a `main` ejecuta CI, pero no despliega.
+2. Elige una versión SemVer mayor que la última Release estable y apunta la etiqueta a un commit integrado en `main`. La última Release estable es `v0.2.2`.
+3. Desde `main`, crea y publica una etiqueta Git firmada:
 
     git switch main
     git pull --ff-only origin main
-    git tag v0.0.11
-    git push origin v0.0.11
+    git tag -s vX.Y.Z -m "vX.Y.Z"
+    git tag -v vX.Y.Z
+    git push origin vX.Y.Z
 
 No crees la GitHub Release manualmente. La etiqueta dispara release.yml; primero corre Maven/Testcontainers, construye la imagen Docker y ejecuta el smoke test con PostgreSQL 16. Si todo pasa, publica el digest en ECR, inicia EC2 si está detenida y solicita por SSM el despliegue en K3s. El documento de despliegue comprueba el respaldo y la restauración, el rollout y los endpoints /health, /db-health y /api/health. GitHub crea la Release solo después de confirmar el éxito en AWS.
 
 Las versiones deben seguir vX.Y.Z, sin ceros iniciales. Se busca el primer componente distinto respecto de la última Release: debe ser mayor; los componentes superiores se conservan y los inferiores se reinician a cero. Se permiten saltos en el componente elegido, por ejemplo `v0.0.1` a `v0.0.11`, luego `v0.0.12`, o `v0.0.1` a `v0.1.0`. La primera publicación sigue siendo `v0.0.1`. El workflow valida la etiqueta contra la última GitHub Release estable y el commit debe pertenecer a main.
 
-Para integrar el PR #35, el siguiente tag de producción solicitado es `v0.2.2`, después de integrar en `main` y comprobar su CI. La versión Maven conserva `0.0.1-SNAPSHOT`; el workflow toma la versión de la etiqueta Git. Al subir `v0.2.2`, `release.yml` inicia el despliegue de producción descrito en esta guía.
+La versión Maven conserva `0.0.1-SNAPSHOT`; `release.yml` toma la versión de la etiqueta Git. No cambies la versión Maven para publicar una etiqueta.
 
 Antes de etiquetar por primera vez la versión con WebAuthn, completa el ensayo de migración y restauración con PostgreSQL, enrola una cuenta administradora y una operativa y prueba el acceso por el origen HTTPS de ensayo. Prepara los [Secrets y la configuración de K3s](../README.md#configuración-de-seguridad-de-k3s) y los [controles del proxy](../k3s/caddy/README.md). Instala primero en EC2 el helper de respaldo actualizado, compatible con ambos modos de inicialización PostgreSQL. Aplica y valida los manifiestos en una ventana coordinada y actualiza la huella aprobada solo después de revisar los cambios. El flujo SSM cambia la imagen y exige que la huella local coincida con la de la etiqueta. Conserva la copia anterior a la migración y recuerda que restaurar la imagen anterior deja las migraciones aplicadas.
 
@@ -77,5 +78,7 @@ La release v0.0.1 se publicó y desplegó correctamente en el run [44958085145](
 La release estable `v0.1.0` se publicó el 29/11/2026 desde `baa636e30f2fc2be77586188efb24620f5cc84f1`. El workflow inicial `46294246503` encontró que el helper instalado no exportaba la identidad de instancia requerida por el helper de respaldo. SSM `9a73576a-b974-40a1-8e90-31614990fade` falló antes de respaldar o cambiar la imagen. Se actualizó el helper y se verificó en una restauración aislada la migración Flyway V7 a V13. El reintento `46295188085` reutilizó el digest inmutable `sha256:0884b58290198f9338e3554d4bc313b0e385e6b0c831680bb3413ad2f2a911cd` y terminó correctamente. SSM `c0f68cf9-3106-49ad-917b-b1a4fb11a525` confirmó un respaldo cifrado restaurable con SHA-256 `af4b1273adb3fc090836a246176d456b602feb556a1fc9556cb3e2c7af708505`, rollout de TrazaLab y PostgreSQL, Flyway V13 y los tres endpoints internos sanos. El panel registró el commit, versión, digest y CommandId. La verificación final observó la PVC `Bound`, PV `Retain` y los tres servicios listos antes del apagado automático de EC2. La etiqueta Git está firmada y verificada.
 
 La release estable `v0.2.0` se publicó desde el commit integrado `e4edf6ef90e9f55e0f598c761ce7a7b8915876ab`, mediante [el run 46578167902](https://github.com/arell-dev/TrazaLab/actions/runs/46578167902). CI, Maven/Testcontainers, compilación del panel, Docker y smoke test con PostgreSQL 16 finalizaron correctamente. ECR publicó la imagen inmutable `sha256:67404362b3affce673ddb175ff31d13acc9b2274bbed810e24e518dfed26d4e1`; SSM `cb5804da-7a11-4832-a6c3-ed9ab2550e91` terminó en `Success`. El comando verificó y restauró un respaldo cifrado, completó los rollouts de PostgreSQL y TrazaLab y confirmó `/health`, `/db-health` y `/api/health`. Después, las tres rutas públicas respondieron HTTP 200. La Release [v0.2.0](https://github.com/arell-dev/TrazaLab/releases/tag/v0.2.0) se creó tras la confirmación de AWS.
+
+La release estable `v0.2.2` se publicó el 01/12/2026 desde el commit integrado `22d2881c30b11de3bc0264e58b20dae1d9330435`, mediante [el run 46618371090](https://github.com/arell-dev/TrazaLab/actions/runs/46618371090). La CI, Maven/Testcontainers, la compilación del panel, Docker y el smoke test con PostgreSQL 16 finalizaron correctamente. ECR publicó el digest inmutable `sha256:c4e42f833498efc456c4e4a81b9acc2addf81759ecc5794d30a1e92935c1ebdf`; el comando SSM `7c93a0bb-f168-4f57-918e-4e7ee96fec43` confirmó el despliegue y el workflow creó la Release [v0.2.2](https://github.com/arell-dev/TrazaLab/releases/tag/v0.2.2) después de verificar AWS. La versión Maven permaneció en `0.0.1-SNAPSHOT`.
 
 La validación desde la red universitaria comprobó que el panel y la aplicación son accesibles, y que funcionan el inicio de sesión y la consulta de datos. El encendido real desde el panel sigue pendiente de comprobación.
