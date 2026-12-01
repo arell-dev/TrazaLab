@@ -12,14 +12,14 @@
               <svg viewBox="0 0 24 24" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>
             </span>
             <div>
-              <h2 id="titulo-consola">Consola</h2>
-              <p>Código de un solo uso. Vence en 60 minutos.</p>
+              <h2 id="titulo-consola">Acceso a la consola CLI</h2>
+              <p>Inicia sesión al ejecutar trazalab. Es de un solo uso y vence en 60 minutos; no da de alta una PC.</p>
             </div>
           </header>
-          <button class="btn btn-primary" type="button" data-confirmar data-accion="generar-consola">Generar código</button>
+          <button class="btn btn-primary" type="button" data-confirmar data-accion="generar-consola">Generar código de consola</button>
 
           <div class="seguridad-codigo mt-4" data-codigo-consola hidden>
-            <label class="form-label" for="codigo-consola">Código de acceso</label>
+            <label class="form-label" for="codigo-consola">Código para iniciar sesión en la CLI</label>
             <div class="seguridad-secreto">
               <input class="form-control font-monospace" id="codigo-consola" type="password" data-codigo-valor
                 aria-describedby="ayuda-codigo-consola" autocomplete="off" spellcheck="false" readonly>
@@ -34,7 +34,7 @@
                 </button>
               </div>
             </div>
-            <p id="ayuda-codigo-consola" class="visually-hidden">El código se mantiene oculto hasta que elijas mostrarlo. Puedes copiarlo sin revelarlo.</p>
+            <p id="ayuda-codigo-consola" class="small text-body-secondary mt-2 mb-0">Pega este código cuando <code>trazalab</code> solicite el código de consola. No sirve para vincular una PC.</p>
             <p class="small text-body-secondary mt-2 mb-0" data-cuenta-regresiva></p>
             <p class="small mt-2 mb-0" data-estado-codigo role="status" aria-live="polite"></p>
           </div>
@@ -73,8 +73,8 @@
               <svg viewBox="0 0 24 24" focusable="false"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 22h8m-4-4v4M7 8h4m-4 4h8"/></svg>
             </span>
             <div>
-              <h2 id="titulo-instalacion-monitor">Instalación</h2>
-              <p>Vincula el monitor a una PC existente o autoriza el alta de una PC nueva. El código vence en 15 minutos.</p>
+              <h2 id="titulo-instalacion-monitor">Alta y vinculación de PCs</h2>
+              <p>Este código se pega en el asistente de instalación de Windows. Es de un solo uso, vence en 15 minutos y no inicia sesión en la CLI.</p>
             </div>
           </header>
 
@@ -134,7 +134,7 @@
           </form>
 
           <div class="seguridad-codigo mt-4" data-codigo-instalacion hidden>
-            <label class="form-label" for="codigo-instalacion-monitor">Código de vinculación</label>
+            <label class="form-label" for="codigo-instalacion-monitor">Código de alta o vinculación de PC</label>
             <div class="seguridad-secreto">
               <input class="form-control font-monospace" id="codigo-instalacion-monitor" type="password" data-codigo-valor
                 aria-describedby="ayuda-codigo-instalacion" autocomplete="off" spellcheck="false" readonly>
@@ -149,7 +149,7 @@
                 </button>
               </div>
             </div>
-            <p id="ayuda-codigo-instalacion" class="visually-hidden">El código se mantiene oculto hasta que elijas mostrarlo. Puedes copiarlo sin revelarlo.</p>
+            <p id="ayuda-codigo-instalacion" class="small text-body-secondary mt-2 mb-0">Pega este código en <strong>Vincular TrazaLab Monitor</strong>. No sirve para iniciar sesión en la CLI.</p>
             <p class="small text-body-secondary mt-2 mb-0" data-cuenta-regresiva></p>
             <p class="small mt-2 mb-0" data-estado-codigo role="status" aria-live="polite"></p>
           </div>
