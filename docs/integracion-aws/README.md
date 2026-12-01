@@ -1,6 +1,8 @@
 ﻿# Integración de TrazaLab con AWS
 
-Este documento explica la arquitectura publicada, la función de los enlaces, el flujo de GitHub Actions y las consolas de AWS donde se comprueba cada componente. Se contrastaron el código del repositorio, la publicación `v0.0.12` y los recursos de AWS en la región `us-east-2` el 24 de noviembre de 2026.
+Este documento explica la arquitectura, los enlaces, GitHub Actions y las consolas de AWS. Las observaciones detalladas de recursos y la publicación `v0.0.12` corresponden a la consulta del 24/11/2026 en `us-east-2`; son evidencia histórica, no el estado actual de la infraestructura.
+
+El 01/12/2026 se publicó `v0.2.21` desde el commit `fddbe2be8579b48e49d0e8e5284319c91aac0c16`. El [run 46626517723](https://github.com/arell-dev/TrazaLab/actions/runs/46626517723) terminó correctamente y SSM `9981a770-8ecf-401f-8bce-4ba6db4d9d8c` confirmó el despliegue. La secuencia del primer intento y la evidencia del respaldo, rollout y salud están en [Publicación y despliegue](../../deploy/publicacion/README.md#v0221). El estado actual de EC2 y Kubernetes debe consultarse en AWS.
 
 ## Enlaces de acceso
 
@@ -90,14 +92,14 @@ La publicación se serializa para evitar dos despliegues simultáneos. Ante un r
 
 GitHub y AWS registran que la Release `v0.0.12` se publicó el 24/11/2026 a las 04:22 UTC, sobre el commit `8a77b694a1843d9ee8d9b9dfeabff516b77ba76a`. La ejecución [45325399641](https://github.com/arell-dev/TrazaLab/actions/runs/45325399641) terminó correctamente. En ECR, `v0.0.12` apunta al digest `sha256:0cd5f355dc7b2a369e2f0d362b5544f63ef04cde26ccfe222d4002e1ec46c0f0`, con escaneo al publicar e inmutabilidad de etiquetas activados.
 
-El comando Systems Manager `9d2203c5-94be-477d-a513-93b624d1dd96` terminó en `Success`. Su salida confirmó que el respaldo de PostgreSQL se restauró y verificó antes del despliegue de K3s, y que los tres endpoints de salud respondieron después del rollout. DynamoDB registra `v0.0.12`, el commit, el digest y dicho identificador SSM como el último despliegue verificado.
+El comando Systems Manager `9d2203c5-94be-477d-a513-93b624d1dd96` terminó en `Success`. Su salida confirmó que el respaldo de PostgreSQL se restauró y verificó antes del despliegue de K3s, y que los tres endpoints de salud respondieron después del rollout. En la consulta del 24/11, DynamoDB registraba `v0.0.12`, el commit, el digest y dicho identificador SSM como último despliegue verificado.
 
 Hay límites importantes al interpretar este resultado:
 
 - La ejecución publicó el backend. La función Lambda del panel y el `index.html` del bucket estático tienen fechas de modificación anteriores a `v0.0.12`, y este workflow no los publica.
 - La consulta a API Gateway encontró las rutas `GET /estado`, `GET /historial` y `POST /iniciar`. La ruta `GET /temporizador` no aparece en la configuración desplegada consultada.
 - La distribución del panel estaba habilitada y en estado `Deployed`, y el enlace respondió HTTP 200. La distribución de la aplicación también estaba desplegada, pero EC2 se encontraba detenida durante la comprobación. La solicitud al login agotó el tiempo de espera.
-- El archivo `PLAN.md` de la raíz aún mostraba como pendiente iniciar la publicación `v0.0.12`. GitHub y AWS confirman que esa publicación ya terminó. Las tareas de actualización de la API y del contenido estático del panel permanecen separadas.
+- El 24/11 el archivo `PLAN.md` de la raíz aún mostraba como pendiente iniciar la publicación `v0.0.12`, aunque GitHub y AWS ya la confirmaban. Las actualizaciones de la API y del contenido estático del panel siguen un proceso separado.
 
 ## Registros de AWS y corrección del despliegue
 

@@ -131,8 +131,8 @@ Para el arranque local y la guía de base de datos, consulta [`README.md`](../..
 | RF-06 | `/reportes` → `ReporteController` → `ReporteService` y `ExcelExporter` → PostgreSQL y CSV/XLSX/PDF | Filtros por periodo, QR y categoría general. Una recurrencia requiere dos fallas confirmadas del mismo tipo por equipo. |
 | RF-01 / RF-02 | `/api/computadoras/historial?codigoQr=...` → servicio de aplicación → repositorio JPA | Ficha del equipo y cinco incidencias recientes visibles en el registro; cronología web de eventos técnicos implementada; validación integral en piloto pendiente |
 | EXT-01 | `/reportes/exportar/{formato}` → `ReporteController` y exportadores CSV/XLSX/PDF | Descargas de recurrencias implementadas; el listado de incidencias no expone exportación |
-| Suite | Pruebas unitarias y de integración con MockMvc y PostgreSQL Testcontainers | Los informes locales del 19/11/2026 registran 64 pruebas aprobadas sin fallos, errores ni omisiones; no acreditan un piloto |
+| Suite | Pruebas unitarias y de integración con MockMvc y PostgreSQL Testcontainers | El 01/12/2026 `mvnw.cmd test` registró 109 pruebas aprobadas; no acreditan un piloto |
 
-La refactorización de paquetes está en curso. La cifra de pruebas refleja los informes locales disponibles en `target/surefire-reports`; los cambios realizados después de esa ejecución requieren una nueva verificación. Las pruebas históricas corresponden a la versión ejecutada en su fecha.
+La cifra de la tabla corresponde a una ejecución histórica, no al total vigente de pruebas. Las ejecuciones posteriores y sus límites están registradas por fecha en [pruebas](../testing/README.md); los cambios posteriores a cada ejecución requieren nueva verificación.
 
 La matriz detallada está en [`Matriz Trazabilidad.md`](../Matriz%20Trazabilidad.md). El método, los casos y la evidencia de ejecución están en [`testing/README.md`](../testing/README.md).
