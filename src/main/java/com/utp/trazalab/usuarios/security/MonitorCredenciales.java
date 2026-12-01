@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -49,14 +50,16 @@ public class MonitorCredenciales {
     private final CuentasSeguridad cuentas;
     private final LimiteLogin limite;
     private final ApplicationEventPublisher cambios;
+    private final String sedeActiva;
     private final SecureRandom aleatorio = new SecureRandom();
 
-    public MonitorCredenciales(JdbcTemplate jdbc, SesionesAutenticadas sesionesWeb, CuentasSeguridad cuentas, LimiteLogin limite, ApplicationEventPublisher cambios) {
+    public MonitorCredenciales(JdbcTemplate jdbc, SesionesAutenticadas sesionesWeb, CuentasSeguridad cuentas, LimiteLogin limite, ApplicationEventPublisher cambios, @Value("${trazalab.sede-activa}") String sedeActiva) {
         this.jdbc = jdbc;
         this.sesionesWeb = sesionesWeb;
         this.cuentas = cuentas;
         this.limite = limite;
         this.cambios = cambios;
+        this.sedeActiva = sedeActiva;
     }
 
     @Transactional
@@ -119,6 +122,77 @@ public class MonitorCredenciales {
     }
 
     @Transactional
+    public CodigoEmitido emitirAutorizacionAlta(IdentidadSesion identidad, String navegadorId, int ubicacionId) {
+        exigirAdministrador(identidad, navegadorId);
+        int aulaValida = jdbc.queryForObject("""
+                SELECT COUNT(*)
+                FROM ubicacion u JOIN sede s USING (sede_id)
+                WHERE u.ubicacion_id = ? AND u.tipo = 'AULA' AND s.nombre = ?
+                """, Integer.class, ubicacionId, sedeActiva);
+        if (aulaValida != 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona un aula de la sede activa.");
+        }
+        String codigo = generar("", 18);
+        String codigoHash = hash(codigo);
+        UUID emisionId = UUID.randomUUID();
+        reemplazarCodigo("ALTA", identidad.usuarioId(), null);
+        InstantesCodigo instantes = jdbc.queryForObject("""
+                INSERT INTO monitor_codigo_estado (emision_id, tipo, usuario_id, codigo_hash, vence, ubicacion_id)
+                VALUES (?, 'ALTA', ?, ?, statement_timestamp() + INTERVAL '15 minutes', ?)
+                RETURNING vence, statement_timestamp() AS ahora
+                """, (fila, indice) -> new InstantesCodigo(fila.getObject("vence", OffsetDateTime.class), fila.getObject("ahora", OffsetDateTime.class)),
+                emisionId, identidad.usuarioId(), codigoHash, ubicacionId);
+        jdbc.update("""
+                INSERT INTO monitor_alta_equipo (emision_id, ubicacion_id, codigo_hash, vence)
+                VALUES (?, ?, ?, ?)
+                """, emisionId, ubicacionId, codigoHash, instantes.vence());
+        return new CodigoEmitido(emisionId, codigo, instantes.vence().toInstant(), instantes.ahora().toInstant());
+    }
+
+    @Transactional
+    public Optional<InstalacionEmitida> instalar(String codigo, String numeroSerie, String marca, String modelo) {
+        String codigoHash = hash(codigo.strip());
+        Optional<Equipo> existente = equipoPorAprovisionamiento(codigoHash);
+        if (existente.isPresent()) {
+            return instalarEquipo(codigoHash, existente.get());
+        }
+
+        Optional<AltaAutorizada> autorizacion = jdbc.query("""
+                SELECT a.emision_id, a.ubicacion_id
+                FROM monitor_alta_equipo a
+                JOIN monitor_codigo_estado c USING (emision_id)
+                WHERE a.codigo_hash = ? AND a.vence > statement_timestamp() AND c.estado = 'ACTIVO'
+                FOR UPDATE OF a, c
+                """, (fila, indice) -> new AltaAutorizada(fila.getObject("emision_id", UUID.class), fila.getInt("ubicacion_id")), codigoHash)
+                .stream().findFirst();
+        if (autorizacion.isEmpty()) {
+            return Optional.empty();
+        }
+        if (numeroSerie == null || numeroSerie.isBlank() || marca == null || marca.isBlank() || modelo == null || modelo.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La PC debe proporcionar serie, marca y modelo para completar el alta.");
+        }
+
+        jdbc.queryForObject("SELECT siguiente FROM monitor_codigo_equipo WHERE id = 1 FOR UPDATE", Long.class);
+        Long numero = jdbc.queryForObject("UPDATE monitor_codigo_equipo SET siguiente = siguiente + 1 WHERE id = 1 RETURNING siguiente - 1", Long.class);
+        String codigoQr = "PC-%03d".formatted(numero);
+        try {
+            int computadoraId = jdbc.queryForObject("""
+                    INSERT INTO computadora (codigo_qr, numero_serie, marca, modelo, ubicacion_id, estado)
+                    VALUES (?, ?, ?, ?, ?, 'operativa')
+                    RETURNING computadora_id
+                    """, Integer.class, codigoQr, numeroSerie.strip(), marca.strip(), modelo.strip(), autorizacion.get().ubicacionId());
+            int consumida = jdbc.update("DELETE FROM monitor_alta_equipo WHERE emision_id = ? AND codigo_hash = ?", autorizacion.get().emisionId(), codigoHash);
+            if (consumida != 1) {
+                return Optional.empty();
+            }
+            registrarConsumo(codigoHash);
+            return Optional.of(crearInstalacion(computadoraId, autorizacion.get().ubicacionId()));
+        } catch (org.springframework.dao.DuplicateKeyException excepcion) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El número de serie ya pertenece a otro equipo.");
+        }
+    }
+
+    @Transactional
     public void revocarInstalacion(IdentidadSesion identidad, String navegadorId, String codigoQr) {
         exigirAdministrador(identidad, navegadorId);
         Equipo equipo = equipoPorQr(codigoQr);
@@ -131,15 +205,20 @@ public class MonitorCredenciales {
     @Transactional
     public Optional<InstalacionEmitida> instalar(String codigo) {
         String codigoHash = hash(codigo.strip());
-        Optional<Equipo> equipo = jdbc.query("""
+        Optional<Equipo> equipo = equipoPorAprovisionamiento(codigoHash);
+        return equipo.flatMap(actual -> instalarEquipo(codigoHash, actual));
+    }
+
+    private Optional<Equipo> equipoPorAprovisionamiento(String codigoHash) {
+        return jdbc.query("""
                 SELECT c.computadora_id, c.ubicacion_id FROM computadora c
                 JOIN monitor_aprovisionamiento a USING (computadora_id)
                 WHERE a.codigo_hash = ? AND a.vence > statement_timestamp() FOR UPDATE OF c
                 """, (fila, indice) -> new Equipo(fila.getInt(1), fila.getInt(2)), codigoHash).stream().findFirst();
-        if (equipo.isEmpty()) {
-            return Optional.empty();
-        }
-        int computadoraId = equipo.get().id();
+    }
+
+    private Optional<InstalacionEmitida> instalarEquipo(String codigoHash, Equipo equipo) {
+        int computadoraId = equipo.id();
         int consumido = jdbc.update("""
                 DELETE FROM monitor_aprovisionamiento WHERE computadora_id = ? AND codigo_hash = ? AND vence > statement_timestamp()
                 """, computadoraId, codigoHash);
@@ -147,6 +226,10 @@ public class MonitorCredenciales {
             return Optional.empty();
         }
         registrarConsumo(codigoHash);
+        return Optional.of(crearInstalacion(computadoraId, equipo.ubicacionId()));
+    }
+
+    private InstalacionEmitida crearInstalacion(int computadoraId, int ubicacionId) {
         retirarInstalacion(computadoraId);
         UUID instalacionId = UUID.randomUUID();
         String token = generar(INSTALACION, 32);
@@ -157,8 +240,8 @@ public class MonitorCredenciales {
                     energia = 'DESCONOCIDA', energia_observada = NULL, inventario = NULL, inventario_observado = NULL,
                     serie_detectada = NULL
                 """, computadoraId);
-        cambios.publishEvent(new MonitoreoCambio(computadoraId, equipo.get().ubicacionId()));
-        return Optional.of(new InstalacionEmitida(instalacionId, computadoraId, token));
+        cambios.publishEvent(new MonitoreoCambio(computadoraId, ubicacionId));
+        return new InstalacionEmitida(instalacionId, computadoraId, token);
     }
 
     public boolean admiteInstalacion(String origen) {
@@ -325,8 +408,9 @@ public class MonitorCredenciales {
     }
 
     private void cambiarEstadoCodigo(String tipo, int usuarioId, Integer computadoraId, String estado) {
-        String selector = "CONSOLA".equals(tipo) ? "usuario_id = ?" : "computadora_id = ?";
-        Object clave = "CONSOLA".equals(tipo) ? usuarioId : computadoraId;
+        boolean porUsuario = "CONSOLA".equals(tipo) || "ALTA".equals(tipo);
+        String selector = porUsuario ? "usuario_id = ?" : "computadora_id = ?";
+        Object clave = porUsuario ? usuarioId : computadoraId;
         String consulta = "UPDATE monitor_codigo_estado SET estado = ?, actualizado = statement_timestamp() "
                 + "WHERE tipo = ? AND " + selector + " AND estado = 'ACTIVO'";
         jdbc.update(consulta, estado, tipo, clave);
@@ -430,5 +514,8 @@ public class MonitorCredenciales {
     }
 
     private record Equipo(int id, int ubicacionId) {
+    }
+
+    private record AltaAutorizada(UUID emisionId, int ubicacionId) {
     }
 }

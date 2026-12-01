@@ -3,6 +3,7 @@ package com.utp.trazalab.usuarios.security;
 import com.utp.trazalab.monitor.MonitoreoCambio;
 import com.utp.trazalab.monitor.MonitoreoSenal;
 import com.utp.trazalab.monitor.MonitoreoService;
+import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.event.ApplicationEvents;
@@ -25,13 +27,17 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = "logging.file.name=")
@@ -51,6 +57,7 @@ class MonitorIntegracionTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private ApplicationEvents cambios;
+    @Autowired private PasswordEncoder contrasenas;
 
     @DynamicPropertySource
     static void base(DynamicPropertyRegistry propiedades) {
@@ -189,6 +196,87 @@ class MonitorIntegracionTest {
     @Test
     void firmaTokensConUnaClaveEfimeraEnElPerfilLocal() {
         assertTrue(tokens.firmaEfimeraLocal());
+    }
+
+    @Test
+    void autorizaUnAulaYLaPcEntregaSusDatosDuranteLaInstalacion() throws Exception {
+        Cuenta admin = usuario("alta-monitor@prueba.local", "Administrador", true);
+        int aula = jdbc.queryForObject("""
+                SELECT u.ubicacion_id
+                FROM ubicacion u JOIN sede s USING (sede_id)
+                WHERE u.tipo = 'AULA' AND s.nombre = 'UTP Sede Piura'
+                ORDER BY u.edificio, u.piso, u.nombre
+                LIMIT 1
+                """, Integer.class);
+        int anterior = jdbc.queryForObject("""
+                SELECT COALESCE(MAX(SUBSTRING(codigo_qr FROM '^PC-([0-9]+)$')::INTEGER), 0)
+                FROM computadora
+                """, Integer.class);
+
+        MonitorCredenciales.CodigoEmitido autorizacion = credenciales.emitirAutorizacionAlta(admin.identidad(), admin.navegador(), aula);
+        assertEquals("ACTIVO", credenciales.estadoCodigo(autorizacion.id(), admin.identidad(), admin.navegador()).estado());
+
+        mvc.perform(post(BASE + "/instalacion").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigo\":\"" + autorizacion.codigo() + "\"}"))
+                .andExpect(status().isBadRequest());
+        assertEquals("ACTIVO", credenciales.estadoCodigo(autorizacion.id(), admin.identidad(), admin.navegador()).estado());
+
+        String serie = "SERIE-ALTA-" + UUID.randomUUID();
+        String solicitud = """
+                {"codigo":"%s","numeroSerie":"%s","marca":"Dell Inc.","modelo":"OptiPlex 7010"}
+                """.formatted(autorizacion.codigo(), serie);
+        mvc.perform(post(BASE + "/instalacion").contentType(MediaType.APPLICATION_JSON).content(solicitud))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.equipo.codigoQr").value("PC-%03d".formatted(anterior + 1)));
+
+        var equipoRegistrado = jdbc.queryForMap("SELECT codigo_qr, numero_serie, marca, modelo, ubicacion_id FROM computadora WHERE numero_serie = ?", serie);
+        assertEquals("PC-%03d".formatted(anterior + 1), equipoRegistrado.get("codigo_qr"));
+        assertEquals("Dell Inc.", equipoRegistrado.get("marca"));
+        assertEquals("OptiPlex 7010", equipoRegistrado.get("modelo"));
+        assertEquals(aula, equipoRegistrado.get("ubicacion_id"));
+
+        mvc.perform(post(BASE + "/instalacion").contentType(MediaType.APPLICATION_JSON).content(solicitud))
+                .andExpect(status().isUnauthorized());
+        assertEquals("USADO", credenciales.estadoCodigo(autorizacion.id(), admin.identidad(), admin.navegador()).estado());
+    }
+
+    @Test
+    void muestraElSelectorDeAulaCompartidoEnElAltaDeUnaPcNueva() throws Exception {
+        String correo = "selector-alta-monitor@prueba.local";
+        String clave = "clave-de-ensayo";
+        jdbc.update("""
+                INSERT INTO usuario (rol_id, nombres, apellidos, correo, password_hash)
+                SELECT rol_id, 'Cuenta', 'Selector', ?, ? FROM rol WHERE nombre = 'Administrador'
+                """, correo, contrasenas.encode(clave));
+        var login = mvc.perform(post("/usuarios/login").with(csrf())
+                        .param("username", correo).param("password", clave))
+                .andExpect(redirectedUrl("/disponibilidad"))
+                .andReturn();
+        Cookie cookie = login.getResponse().getCookie("SESSION");
+        assertNotNull(cookie);
+        jdbc.update("""
+                UPDATE sesion_autenticada SET verificada = statement_timestamp()
+                WHERE usuario_id = (SELECT usuario_id FROM usuario WHERE correo = ?)
+                """, correo);
+
+        mvc.perform(get("/usuarios/seguridad").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("dialogo-ubicacion-alta-monitor")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("torre-alta-monitor")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Usar esta aula")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("serie-alta-monitor"))));
+
+        int aula = jdbc.queryForObject("""
+                SELECT u.ubicacion_id
+                FROM ubicacion u JOIN sede s USING (sede_id)
+                WHERE u.tipo = 'AULA' AND s.nombre = 'UTP Sede Piura'
+                ORDER BY u.edificio, u.piso, u.nombre
+                LIMIT 1
+                """, Integer.class);
+        mvc.perform(post("/usuarios/seguridad/monitor/altas").cookie(cookie).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"ubicacionId\":" + aula + "}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.codigo").isNotEmpty());
     }
 
     private Equipo equipo(String qr) {

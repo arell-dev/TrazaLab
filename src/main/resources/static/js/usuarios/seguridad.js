@@ -1,6 +1,7 @@
 import { mostrarAviso } from '../componentes/avisos.js';
 import { limpiarErrorCampo, mostrarErrorCampo } from '../componentes/validacion-formularios.js';
 import { iniciarSelectorEquipoModal } from '../componentes/selector-equipo-modal.js';
+import { iniciarSelectorUbicacionModal } from '../componentes/selector-ubicacion-modal.js';
 
 const panel = document.querySelector('[data-seguridad]');
 
@@ -23,6 +24,13 @@ function iniciarSeguridad(panel) {
   const botonMostrarToken = panel.querySelector('[data-mostrar-token]');
   const contenedorToken = panel.querySelector('[data-token-contenedor]');
   const formularioMonitor = panel.querySelector('[data-formulario-monitor]');
+  const formularioAltaMonitor = panel.querySelector('[data-formulario-alta-monitor]');
+  const selectorUbicacionAlta = panel.querySelector('[data-dialogo-ubicacion-alta]');
+  const campoUbicacionAlta = formularioAltaMonitor?.querySelector('[data-ubicacion-alta-id]');
+  const botonUbicacionAlta = panel.querySelector('[data-abrir-ubicacion]');
+  const etiquetaUbicacionAlta = panel.querySelector('[data-ubicacion-alta-etiqueta]');
+  const resumenUbicacionAlta = panel.querySelector('[data-ubicacion-alta-resumen]');
+  const quitarUbicacionAlta = panel.querySelector('[data-quitar-ubicacion]');
   const codigoEquipoMonitor = formularioMonitor?.querySelector('[name="codigoQr"]');
   const activadorEquipoMonitor = formularioMonitor?.querySelector('[data-abrir-equipo]');
   const dialogoEquipoMonitor = panel.querySelector('[data-dialogo-equipo-monitor]');
@@ -41,6 +49,18 @@ function iniciarSeguridad(panel) {
       activador: activadorEquipoMonitor,
       dialogo: dialogoEquipoMonitor
     }, limpiarErrorEquipo);
+  }
+
+  let ubicacionAlta;
+  if (selectorUbicacionAlta && campoUbicacionAlta && botonUbicacionAlta && etiquetaUbicacionAlta && resumenUbicacionAlta && quitarUbicacionAlta) {
+    ubicacionAlta = iniciarSelectorUbicacionModal({
+      activador: botonUbicacionAlta,
+      dialogo: selectorUbicacionAlta,
+      campoId: campoUbicacionAlta,
+      etiqueta: etiquetaUbicacionAlta,
+      resumen: resumenUbicacionAlta,
+      quitar: quitarUbicacionAlta
+    });
   }
 
   if (menuAjustes && botonMenuAjustes) {
@@ -97,6 +117,21 @@ function iniciarSeguridad(panel) {
     abrirConfirmacion({
       tipo: 'generar-instalacion',
       codigoQr
+    });
+  });
+
+  formularioAltaMonitor?.addEventListener('submit', evento => {
+    evento.preventDefault();
+    if (!campoUbicacionAlta.value) {
+      botonUbicacionAlta.focus();
+      selectorUbicacionAlta.showModal();
+      selectorUbicacionAlta.querySelector('[data-ubicacion-torre]').focus();
+      return;
+    }
+    abrirConfirmacion({
+      tipo: 'autorizar-alta-monitor',
+      ubicacionId: Number(campoUbicacionAlta.value),
+      aula: [resumenUbicacionAlta.textContent.trim(), etiquetaUbicacionAlta.textContent.trim()].join(' · ')
     });
   });
 
@@ -265,6 +300,16 @@ function iniciarSeguridad(panel) {
       const respuesta = await enviar(ruta, cuerpo);
       mostrarCodigo(accion.tipo, respuesta);
       cerrarConResultado(accion.tipo === 'generar-consola' ? 'Código de consola generado.' : 'Código de instalación generado.');
+      return;
+    }
+
+    if (accion.tipo === 'autorizar-alta-monitor') {
+      const respuesta = await enviar('monitor/altas', { ubicacionId: accion.ubicacionId });
+      mostrarCodigo('generar-instalacion', respuesta);
+      panel.querySelector('[data-codigo-instalacion] [data-estado-codigo]').textContent = `Autorización emitida para ${accion.aula}.`;
+      cerrarConResultado(`Instalación autorizada para ${accion.aula}.`);
+      formularioAltaMonitor.reset();
+      ubicacionAlta?.limpiar();
       return;
     }
 
@@ -647,6 +692,7 @@ function iniciarSeguridad(panel) {
       'emitir-token': 'Generar token de API',
       'generar-consola': 'Generar código de consola',
       'generar-instalacion': 'Generar código de instalación',
+      'autorizar-alta-monitor': 'Autorizar alta de PC',
       'revocar-instalacion': 'Revocar instalación',
       'retirar-llave': 'Retirar passkey',
       'revocar-sesion': accion.actual ? 'Cerrar sesión actual' : 'Revocar sesión',
@@ -664,6 +710,7 @@ function iniciarSeguridad(panel) {
       'emitir-token': 'Generar token',
       'generar-consola': 'Generar código',
       'generar-instalacion': 'Generar código',
+      'autorizar-alta-monitor': 'Autorizar instalación',
       'revocar-instalacion': 'Revocar instalación',
       'retirar-llave': 'Retirar passkey',
       'revocar-sesion': accion.actual ? 'Cerrar sesión' : 'Revocar sesión',
@@ -678,6 +725,7 @@ function iniciarSeguridad(panel) {
       'emitir-token': 'Se generará un token que vence en cinco minutos o al cerrar sesión.',
       'generar-consola': 'El código se puede usar una vez, vence en 60 minutos y reemplaza cualquier código de consola pendiente.',
       'generar-instalacion': `Se generará un código para el equipo ${accion.codigoQr}. Vence en 15 minutos, reemplaza el código pendiente y al usarlo sustituye la instalación vigente.`,
+      'autorizar-alta-monitor': `Se emitirá un código de un solo uso para dar de alta una PC en ${accion.aula}. La serie, marca y modelo se leerán desde la PC durante la instalación.`,
       'revocar-instalacion': `Se revocarán el código pendiente y la instalación del equipo ${accion.codigoQr || 'seleccionado'}.`,
       'retirar-llave': `Se retirará la passkey «${accion.etiqueta}». Esta acción requiere verificar tu identidad.`,
       'revocar-sesion': accion.actual ? 'Se cerrará la sesión de este navegador.' : 'Se cerrará la sesión del navegador seleccionado.',

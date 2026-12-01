@@ -39,7 +39,7 @@ class MonitorApiController {
         if (!credenciales.admiteInstalacion(solicitud.getRemoteAddr())) {
             throw limite();
         }
-        var instalacion = credenciales.instalar(entrada.codigo()).orElseThrow(this::invalido);
+        var instalacion = credenciales.instalar(entrada.codigo(), entrada.numeroSerie(), entrada.marca(), entrada.modelo()).orElseThrow(this::invalido);
         return new InstalacionRespuesta(instalacion.token(), instalacion.instalacionId(), monitoreo.identidad(instalacion.computadoraId()));
     }
 
@@ -107,7 +107,7 @@ class MonitorApiController {
         return new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Demasiados intentos. Vuelve a intentarlo más tarde.");
     }
 
-    record Codigo(@NotBlank @Size(max = 100) String codigo) {
+    record Codigo(@NotBlank @Size(max = 100) String codigo, @Size(max = 80) String numeroSerie, @Size(max = 60) String marca, @Size(max = 80) String modelo) {
     }
 
     record Inicio(@NotBlank @Email @Size(max = 150) String correo, @NotBlank @Size(max = 100) String codigo) {
