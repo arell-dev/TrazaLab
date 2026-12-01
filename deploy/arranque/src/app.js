@@ -1,5 +1,5 @@
 import { InMemoryWebStorage, UserManager, WebStorageStateStore } from 'oidc-client-ts';
-import { mostrar, mostrarConsulta, mostrarDespliegue, mostrarEstadoEc2, mostrarTemporizador, ocultarDespliegue, ocultarTemporizador } from './consola.js';
+import { mostrar, mostrarConsulta, mostrarDespliegue, mostrarEstadoEc2, mostrarRespaldo, mostrarTemporizador, ocultarDespliegue, ocultarRespaldo, ocultarTemporizador } from './consola.js';
 import { crearVistaRegistros } from './registros.js';
 import { consultar, crearGestorSolicitudes } from './solicitudes.js';
 import './estilos.css';
@@ -104,6 +104,7 @@ function limpiarSesion() {
   solicitudesHistorial.invalidar();
   vistaRegistros.ocultar();
   ocultarDespliegue();
+  ocultarRespaldo();
   mostrarEstadoEc2();
   mostrarConsulta();
   abrir.hidden = true;
@@ -244,10 +245,12 @@ async function iniciar() {
     }
     if (respuesta.error || !Array.isArray(respuesta.valor?.eventos)) {
       vistaRegistros.mostrarErrorHistorial();
+      mostrarRespaldo(null);
       return;
     }
     vistaRegistros.mostrarHistorial(respuesta.valor.eventos);
     mostrarDespliegue(respuesta.valor.despliegue);
+    mostrarRespaldo(respuesta.valor.respaldo);
   }
 
   function pintarTemporizador() {

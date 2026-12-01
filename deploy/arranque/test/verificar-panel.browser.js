@@ -13,6 +13,7 @@ async (page) => {
   let estadoServidor = 'estado-desconocido';
   let autorizado = true;
   let fallaRegistros = false;
+  let proximoRespaldo = new Date(Date.now() + 3600000).toISOString();
   let diaConsultado;
   let temporizador = {
     umbralSegundos: 1800,
@@ -73,7 +74,8 @@ async (page) => {
     if (url.pathname === '/historial') {
       await ruta.fulfill({ json: {
         eventos: [{ fecha: fechaAnterior, mensaje: 'Evento anterior conservado.' }],
-        despliegue: { version: 'v0.0.12', fecha, commit, digest: `sha256:${'b'.repeat(64)}` }
+        despliegue: { version: 'v0.0.12', fecha, commit, digest: `sha256:${'b'.repeat(64)}` },
+        respaldo: { proximaEjecucion: proximoRespaldo }
       } });
       return;
     }
@@ -114,6 +116,16 @@ async (page) => {
   estadoServidor = 'detenida';
   await page.goto('https://panel.test/?code=simulado');
   await page.getByText('EC2 stopped').waitFor();
+  await page.getByText('Próximo respaldo del volumen').waitFor();
+  assert(await page.locator('#respaldo').getByText('Faltan', { exact: false }).isVisible(), 'Se muestra la cuenta con EC2 detenida.');
+  assert(await page.locator('#respaldo').getByText('no confirma', { exact: false }).isVisible(), 'La programación no se presenta como copia exitosa.');
+  proximoRespaldo = '<img src=x onerror=alert(1)>';
+  await page.getByRole('button', { name: 'Actualizar estado' }).click();
+  await page.locator('#respaldo').getByText('Programación no disponible en AWS.').waitFor();
+  assert(await page.locator('#respaldo img').count() === 0, 'Una fecha inválida no se interpreta como HTML.');
+  proximoRespaldo = new Date(Date.now() + 3600000).toISOString();
+  await page.getByRole('button', { name: 'Actualizar estado' }).click();
+  await page.locator('#respaldo').getByText('Faltan', { exact: false }).waitFor();
   assert(await page.locator('#cuenta-regresiva-pendiente').isVisible(), 'Detenida: contador visible sin una lectura inventada.');
   await page.getByText('TrazaLab inició.', { exact: false }).waitFor();
   assert(await page.locator('.terminal img').count() === 0, 'Los mensajes con HTML deben verse como texto.');

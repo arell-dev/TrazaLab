@@ -274,7 +274,7 @@ test('el historial requiere autorización y conserva el formato acordado', async
   evento.routeKey = 'GET /historial';
   const respuesta = await controlador(evento);
   assert.equal(respuesta.statusCode, 200);
-  assert.deepEqual(JSON.parse(respuesta.body), { eventos, despliegue: null });
+  assert.deepEqual(JSON.parse(respuesta.body), { eventos, despliegue: null, respaldo: null });
 });
 
 test('protege los registros y delega la paginación con el día elegido', async () => {

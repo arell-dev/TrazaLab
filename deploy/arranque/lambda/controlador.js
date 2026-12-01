@@ -1,4 +1,4 @@
-export function crearControlador({ configuracion, consultarUsuario, listarGrupos, consultarInstancia, iniciarInstancia, consultarSalud, consultarTemporizador, consultarDespliegue, coordinador, historial, registros }) {
+export function crearControlador({ configuracion, consultarUsuario, listarGrupos, consultarInstancia, iniciarInstancia, consultarSalud, consultarTemporizador, consultarDespliegue, consultarRespaldo, coordinador, historial, registros }) {
   async function registrar(tipo, fecha, identificador) {
     try {
       if (registros) {
@@ -120,11 +120,12 @@ export function crearControlador({ configuracion, consultarUsuario, listarGrupos
 
       if (evento.routeKey === 'GET /historial') {
         const respuesta = responder(200, 'disponible');
-        const [eventos, despliegue] = await Promise.all([
+        const [eventos, despliegue, respaldo] = await Promise.all([
           historial.consultar(),
-          consultarDespliegue().catch(() => null)
+          consultarDespliegue().catch(() => null),
+          consultarRespaldo ? consultarRespaldo().catch(() => null) : null
         ]);
-        respuesta.body = JSON.stringify({ eventos, despliegue });
+        respuesta.body = JSON.stringify({ eventos, despliegue, respaldo });
         return respuesta;
       }
 
