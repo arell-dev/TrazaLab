@@ -1,5 +1,7 @@
 # Trazabilidad de pruebas de TrazaLab
 
+Para una selección explicada de casos y sus referencias al código, consulta [Pruebas de software](software/Pruebas%20de%20software.md) y [Pruebas de seguridad](seguridad/README.md). Ambos documentos distinguen el resultado esperado, la forma en que fallaría cada prueba y su importancia.
+
 La ejecución local del 01/12/2026 con `./mvnw.cmd test` terminó con **109 pruebas, 0 fallos, 0 errores y 0 omitidas**. La CI y la publicación de [v0.2.21](https://github.com/arell-dev/TrazaLab/actions/runs/46626517723) también finalizaron correctamente. Esto no acredita un piloto real ni una revisión visual de la pantalla de Monitor.
 
 | Consulta | Dónde encontrarla |
