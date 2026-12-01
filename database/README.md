@@ -23,7 +23,7 @@ Comprueba que el contenedor esté activo:
 docker ps --filter "name=trazalab-postgres"
 ```
 
-El contenedor se llama `trazalab-postgres` y publica PostgreSQL en `127.0.0.1:5433`.
+El contenedor se llama `trazalab-postgres` y publica PostgreSQL en `127.0.0.1:5433` por defecto; si cambias el puerto, usa el valor configurado.
 
 ## Entrar a la consola interactiva de PostgreSQL
 

@@ -1,12 +1,10 @@
 # Respaldo y recuperación de PostgreSQL
 
-Esta guía cubre el respaldo periódico de la base activa y las copias puntuales de la migración. PostgreSQL 16 continúa en K3s y escribe en el volumen EBS de datos, separado del volumen raíz.
+Esta guía cubre el respaldo asociado al despliegue y las copias puntuales de la migración. PostgreSQL 16 continúa en K3s y escribe en el volumen EBS de datos, separado del volumen raíz.
 
 ## Respaldo vigente
 
 El respaldo se ejecuta como parte del despliegue: el flujo SSM conserva el permiso externo despliegue y el bloqueo local durante todo el proceso. El helper de respaldo verifica ambos antes de leer la base. No existe un actor de respaldo independiente que adquiera el coordinador; no ejecutes el helper por separado.
-
-
 
 El ejecutable `ec2/trazalab-respaldo-verificado.sh` obtiene un `pg_dump` consistente, sube la copia a S3 con SSE-S3 y SHA-256, descarga la misma versión y la restaura en un pod PostgreSQL aislado. Comprueba el estado de la base restaurada y elimina el pod temporal. Solo termina correctamente si se verifica la restauración.
 
