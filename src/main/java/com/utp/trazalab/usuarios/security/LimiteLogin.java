@@ -19,6 +19,10 @@ class LimiteLogin {
         return cargar("origen:" + origen, 40) && cargar("cuenta:" + cuenta, 8);
     }
 
+    boolean admitirMonitor(String dimension, String valor, int maximo) {
+        return cargar("monitor:" + dimension + ":" + valor, maximo);
+    }
+
     private boolean cargar(String valor, int maximo) {
         String clave = HexFormat.of().formatHex(sha256(valor));
         int filas = jdbc.update("""

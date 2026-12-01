@@ -1,5 +1,6 @@
 package com.utp.trazalab.usuarios.security;
 
+import com.utp.trazalab.monitor.MonitorPrincipal;
 import com.utp.trazalab.operacion.ControlActividad;
 import com.utp.trazalab.operacion.FiltroActividad;
 import com.utp.trazalab.operacion.FiltroInicioSesion;
@@ -9,10 +10,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -22,6 +25,7 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
+import static com.utp.trazalab.usuarios.security.Permiso.ADMINISTRAR_MONITOR;
 import static com.utp.trazalab.usuarios.security.Permiso.CONSULTAR_EQUIPO;
 import static com.utp.trazalab.usuarios.security.Permiso.CONSULTAR_HISTORIAL;
 import static com.utp.trazalab.usuarios.security.Permiso.GESTIONAR_INCIDENCIA;
@@ -39,6 +43,31 @@ public class SecurityConfig {
         BASE_WEBAUTHN + "/autenticacion/opciones", BASE_WEBAUTHN + "/autenticacion/verificar",
         BASE_WEBAUTHN + "/registro/opciones", BASE_WEBAUTHN + "/registro/verificar"
     };
+
+    private static final String MONITOR = "/api/v1/monitor";
+
+    @Bean
+    @Order(0)
+    SecurityFilterChain seguridadMonitor(HttpSecurity http, MonitorCredenciales credenciales, Environment entorno, ObjectProvider<ControlActividad> controlActividad) throws Exception {
+        http.securityMatcher(MONITOR, MONITOR + "/**")
+                .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                        .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy()))
+                .requestCache(cache -> cache.disable())
+                .csrf(csrf -> csrf.disable())
+                .authorizeHttpRequests(permisos -> permisos
+                        .requestMatchers(HttpMethod.POST, MONITOR + "/instalacion").permitAll()
+                        .requestMatchers(HttpMethod.GET, MONITOR + "/identidad").hasAnyAuthority(MonitorPrincipal.INSTALACION, MonitorPrincipal.TECNICO)
+                        .requestMatchers(HttpMethod.GET, MONITOR + "/sesion/identidad").hasAuthority(MonitorPrincipal.TECNICO)
+                        .requestMatchers(HttpMethod.POST, MONITOR + "/senal", MONITOR + "/eventos", MONITOR + "/sesion",
+                                MONITOR + "/sesion/renovar", MONITOR + "/sesion/cerrar").hasAuthority(MonitorPrincipal.INSTALACION)
+                        .requestMatchers(HttpMethod.POST, MONITOR + "/conexion").hasAuthority(MonitorPrincipal.TECNICO)
+                        .requestMatchers(HttpMethod.PUT, MONITOR + "/mantenimiento").hasAuthority(MonitorPrincipal.TECNICO)
+                        .anyRequest().denyAll())
+                .oauth2ResourceServer(oauth -> oauth.opaqueToken(opaco -> opaco.introspector(credenciales::autenticar)))
+                .addFilterBefore(new FiltroTransporteMonitor(entorno.matchesProfiles("production")), BearerTokenAuthenticationFilter.class);
+        registrarActividad(http, controlActividad.getIfAvailable());
+        return http.build();
+    }
 
     @Bean
     @Order(1)
@@ -67,8 +96,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, VERIFICACION).hasAuthority(UsuarioDetailsService.PENDIENTE)
                         .requestMatchers(HttpMethod.POST, FACTORES).hasAnyAuthority(autoridadesWebAuthn())
                         .requestMatchers(HttpMethod.GET, SEGURIDAD).hasAnyAuthority(CONSULTAR_EQUIPO.autoridades())
+                        .requestMatchers(HttpMethod.GET, SEGURIDAD + "/monitor/codigos/*").hasAnyAuthority(MANTENIMIENTO.autoridades())
                         .requestMatchers(HttpMethod.POST, SEGURIDAD + "/tokens", SEGURIDAD + "/llaves/retirar", SEGURIDAD + "/sesiones/*/revocar").hasAnyAuthority(CONSULTAR_EQUIPO.autoridades())
+                        .requestMatchers(HttpMethod.POST, SEGURIDAD + "/monitor/codigo", SEGURIDAD + "/monitor/sesiones/*/revocar").hasAnyAuthority(MANTENIMIENTO.autoridades())
+                        .requestMatchers(HttpMethod.POST, SEGURIDAD + "/monitor/instalaciones", SEGURIDAD + "/monitor/instalaciones/revocar").hasAnyAuthority(ADMINISTRAR_MONITOR.autoridades())
                         .requestMatchers("/usuarios/**").denyAll()
+                        .requestMatchers(HttpMethod.GET, "/monitoreo/en-vivo", "/monitoreo/equipo/*/resumen").hasAnyAuthority(CONSULTAR_EQUIPO.autoridades())
+                        .requestMatchers(HttpMethod.GET, "/monitoreo/equipo/*/detalle").hasAnyAuthority(CONSULTAR_HISTORIAL.autoridades())
                         .requestMatchers("/mantenimientos/**", "/api/mantenimientos/**").hasAnyAuthority(MANTENIMIENTO.autoridades())
                         .requestMatchers("/reportes/**").hasAnyAuthority(REPORTES.autoridades())
                         .requestMatchers("/api/computadoras/historial", "/equipos/**").hasAnyAuthority(CONSULTAR_HISTORIAL.autoridades())

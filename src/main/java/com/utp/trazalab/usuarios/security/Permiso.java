@@ -9,7 +9,8 @@ public enum Permiso {
     REGISTRAR_INCIDENCIA(Roles.TODOS),
     GESTIONAR_INCIDENCIA(Roles.TECNICOS),
     MANTENIMIENTO(Roles.TECNICOS),
-    REPORTES(Roles.CONSULTA_TECNICA);
+    REPORTES(Roles.CONSULTA_TECNICA),
+    ADMINISTRAR_MONITOR(Roles.ADMIN);
 
     private final String[] autoridades;
 

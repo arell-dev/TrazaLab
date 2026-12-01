@@ -1,0 +1,580 @@
+{
+  "info": {
+    "name": "TrazaLab · Monitor Windows",
+    "description": "Ejecuta en una base de ensayo con HTTPS. Crea un entorno local de Postman, sin sincronizar credenciales, y define baseUrl, codigoInstalacion, correoMonitor y codigoConsola. TrazaLab emite los códigos en Seguridad. El flujo guarda los tokens en el entorno seleccionado y finaliza el modo y la sesión. El aprovisionamiento sustituye la instalación vigente de ese QR.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Vincular instalación",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"codigo\": \"{{codigoInstalacion}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/v1/monitor/instalacion"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const instalacion = pm.response.json();",
+              "pm.environment.set(\"tokenInstalacion\", instalacion.token);",
+              "pm.test(\"Identifica el equipo registrado\", function () {",
+              "  pm.expect(instalacion.equipo.codigoQr).to.be.a(\"string\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Leer identidad con credencial del equipo",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenInstalacion}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/monitor/identidad"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enviar señal de vida",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenInstalacion}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/v1/monitor/senal"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Equipo en línea\", function () {",
+              "  pm.expect(pm.response.json().conectividad).to.eql(\"EN_LINEA\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enviar observación identificada",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenInstalacion}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventos\": [\n    {\n      \"id\": \"{{monitorEventoId}}\",\n      \"tipo\": \"PNP_CONECTADO\",\n      \"fuente\": \"Postman de ensayo\",\n      \"observadoUtc\": \"{{monitorEventoFecha}}\",\n      \"datos\": {\n        \"nombre\": \"Teclado de ensayo\"\n      }\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/v1/monitor/eventos"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set(\"monitorEventoId\", pm.variables.replaceIn(\"{{$guid}}\"));",
+              "pm.environment.set(\"monitorEventoFecha\", new Date().toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Confirma el UUID enviado\", function () {",
+              "  pm.expect(pm.response.json().confirmados).to.include(pm.environment.get(\"monitorEventoId\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repetir UUID para comprobar reenvío",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenInstalacion}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventos\": [\n    {\n      \"id\": \"{{monitorEventoId}}\",\n      \"tipo\": \"PNP_CONECTADO\",\n      \"fuente\": \"Postman de ensayo\",\n      \"observadoUtc\": \"{{monitorEventoFecha}}\",\n      \"datos\": {\n        \"nombre\": \"Teclado de ensayo\"\n      }\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/v1/monitor/eventos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Confirma el UUID enviado\", function () {",
+              "  pm.expect(pm.response.json().confirmados).to.include(pm.environment.get(\"monitorEventoId\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Canjear código de consola",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenInstalacion}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"correo\": \"{{correoMonitor}}\",\n  \"codigo\": \"{{codigoConsola}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/v1/monitor/sesion"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const sesion = pm.response.json();",
+              "pm.environment.set(\"tokenConsola\", sesion.token);",
+              "pm.environment.set(\"renovacionConsola\", sesion.renovacion);",
+              "pm.environment.set(\"revocacionConsola\", sesion.revocacion);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar código reutilizado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenInstalacion}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"correo\": \"{{correoMonitor}}\",\n  \"codigo\": \"{{codigoConsola}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/v1/monitor/sesion"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () {",
+              "  pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Probar conexión como operador",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenConsola}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/v1/monitor/conexion"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Activar modo mantenimiento",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenConsola}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"activo\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/v1/monitor/mantenimiento"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Devuelve el modo vigente\", function () {",
+              "  pm.expect(pm.response.json().mantenimientoActivo).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Finalizar modo mantenimiento",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenConsola}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"activo\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/v1/monitor/mantenimiento"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Devuelve el modo vigente\", function () {",
+              "  pm.expect(pm.response.json().mantenimientoActivo).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Renovar sesión CLI",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenInstalacion}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"renovacion\": \"{{renovacionConsola}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/v1/monitor/sesion/renovar"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const sesion = pm.response.json();",
+              "pm.environment.set(\"tokenConsola\", sesion.token);",
+              "pm.environment.set(\"renovacionConsola\", sesion.renovacion);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Revocar sesión CLI",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenInstalacion}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revocacion\": \"{{revocacionConsola}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/v1/monitor/sesion/cerrar"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", function () {",
+              "  pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar el acceso revocado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{tokenConsola}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/v1/monitor/conexion"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () {",
+              "  pm.response.to.have.status(401);",
+              "});",
+              "pm.environment.unset(\"tokenConsola\");",
+              "pm.environment.unset(\"renovacionConsola\");",
+              "pm.environment.unset(\"revocacionConsola\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultar estado de código emitido desde Seguridad",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "{{cookieSeguridad}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/usuarios/seguridad/monitor/codigos/{{emisionCodigoId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const estado = pm.response.json();",
+              "pm.test(\"Devuelve solo estado y tiempos\", function () {",
+              "  pm.expect(estado.estado).to.be.oneOf([\"ACTIVO\", \"USADO\", \"EXPIRADO\", \"REEMPLAZADO\", \"REVOCADO\"]);",
+              "  pm.expect(estado).not.to.have.property(\"codigo\");",
+              "  pm.expect(estado).not.to.have.property(\"hash\");",
+              "  pm.expect(estado.vence).to.be.a(\"string\");",
+              "  pm.expect(estado.servidorAhora).to.be.a(\"string\");",
+              "});",
+              "pm.test(\"Evita almacenar en caché el estado\", function () {",
+              "  pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

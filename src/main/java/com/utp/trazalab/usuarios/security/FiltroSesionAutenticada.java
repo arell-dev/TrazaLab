@@ -1,5 +1,6 @@
 package com.utp.trazalab.usuarios.security;
 
+import com.utp.trazalab.operacion.FiltroActividad;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,7 +35,8 @@ final class FiltroSesionAutenticada extends OncePerRequestFilter {
         Authentication autenticacion = SecurityContextHolder.getContext().getAuthentication();
         if (autenticacion != null && autenticacion.getPrincipal() instanceof IdentidadSesion identidad) {
             var navegador = solicitud.getSession(false);
-            var vigente = navegador == null ? java.util.Optional.<SesionesAutenticadas.Estado>empty() : sesiones.web(identidad, navegador.getId());
+            var vigente = navegador == null ? java.util.Optional.<SesionesAutenticadas.Estado>empty()
+                    : FiltroActividad.esPasiva(solicitud) ? sesiones.webPasiva(identidad, navegador.getId()) : sesiones.web(identidad, navegador.getId());
             if (vigente.isEmpty()) {
                 if (navegador != null) {
                     navegador.invalidate();
