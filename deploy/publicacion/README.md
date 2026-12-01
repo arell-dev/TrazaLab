@@ -5,7 +5,7 @@ Los workflows están en .github/workflows/ci.yml y release.yml. La publicación 
 ## Publicar una versión
 
 1. Integra los cambios en `main` y espera que la CI termine correctamente. Un push a `main` ejecuta CI, pero no despliega.
-2. Elige una versión SemVer mayor que la última Release estable y apunta la etiqueta a un commit integrado en `main`. La última Release estable es `v0.2.21`.
+2. Elige una versión SemVer mayor que la última Release estable y apunta la etiqueta a un commit integrado en `main`. La última Release estable es `v0.2.30`.
 3. Desde `main`, crea y publica una etiqueta Git firmada:
 
     ```powershell
@@ -104,6 +104,16 @@ Los registros de CloudWatch en `/trazalab/panel/operaciones` muestran el cierre 
 **Solución.** Tras comprobar que el coordinador estaba libre, se ejecutó el [reintento 46626517723](https://github.com/arell-dev/TrazaLab/actions/runs/46626517723) con la misma etiqueta. Este reutilizó el digest `sha256:10c4f7f6ddec87a15271688b6598438e3500269adae5e170fca17b5c80507895` y terminó correctamente.
 
 **Comprobación.** SSM `9981a770-8ecf-401f-8bce-4ba6db4d9d8c` terminó en `Success` con código 0. Verificó y restauró el respaldo cifrado, completó los rollouts de PostgreSQL y TrazaLab y confirmó los tres endpoints.
+
+### v0.2.30
+
+La [Release v0.2.30](https://github.com/arell-dev/TrazaLab/releases/tag/v0.2.30) se publicó el 01/12/2026 desde el commit integrado y firmado `306dbb7e1f6cf69bf01af977d67d17a2db3d0d80`. La validación, Maven/Testcontainers, la compilación del panel, Docker y el smoke test con PostgreSQL 16 terminaron correctamente. ECR conservó la etiqueta inmutable `v0.2.30` en el digest `sha256:405070cbcf95cb17baa8f788b47def4e37ad8e368f456c7f800dfec2de833593`.
+
+El primer run [46672680633](https://github.com/arell-dev/TrazaLab/actions/runs/46672680633) se detuvo en SSM antes de cambiar Kubernetes: la huella local no coincidía con la aprobada en EC2. La comparación `v0.2.21..v0.2.30` confirmó que el único cambio bajo `deploy/k3s` era una línea documental en `caddy/README.md`; no cambiaron manifiestos YAML, scripts ni servicios. Tras verificar el estado intacto del clúster, se actualizó de forma condicional la huella revisada y se liberó el coordinador únicamente para la sesión fallida. El reintento se ejecutó desde `main` con la etiqueta existente; no se movió ni recreó.
+
+El run [46675934560](https://github.com/arell-dev/TrazaLab/actions/runs/46675934560) terminó correctamente. SSM `6f1da293-9108-430b-9d76-ed5af2009ea1` generó el respaldo cifrado `s3://trazalab-recuperacion-970909363773-us-east-2/respaldos/trazalab/2026/12/01T151832Z-95930e78fe0547e5a2bff73a4a3489aa.dump`, versión `_FXjZB2XztsKGMztHUiW4Lr0JD_TyLS1`, SHA-256 `e2930aa7d5b342013d565776f5516c4685ee7d9727d01fcfca9b88376be62f27`; el helper descargó y restauró esa versión en aislamiento. Desplegó el digest indicado y verificó `/health`, `/db-health` y `/api/health`. El estado final registra `v0.2.30`, no tiene marca pendiente, mantiene TrazaLab y PostgreSQL con una réplica lista y conserva la PVC `Bound` con política `Retain`.
+
+El plan AWS Backup diario del volumen EBS es independiente de ese `pg_dump`: su próxima ejecución aparece para el 02/12/2026 a las 02:00 de Lima. Al cierre no había trabajos ni puntos de recuperación de esa programación; el primer snapshot automático y su restauración aún no se habían comprobado.
 
 ### Validación desde la red universitaria
 
