@@ -23,6 +23,44 @@ El 21 de noviembre de 2026 se ejecutó el respaldo real bajo el bloqueo comparti
 
 El ejecutable de despliegue ya exige que este procedimiento termine correctamente antes de reemplazar la imagen. Si falla, no se debe retirar el bloqueo ni continuar el despliegue hasta revisar el estado real.
 
+## Respaldo diario de EBS propuesto
+
+La plantilla [`aws/plan-ebs.yaml`](aws/plan-ebs.yaml) define un plan de AWS Backup para el volumen EBS de datos de PostgreSQL. La programación abre una ventana de inicio **todos los días a las 02:00, hora de Lima**, durante 60 minutos; AWS puede iniciar el trabajo en cualquier momento dentro de esa ventana. La regla concede hasta 24 horas para completarlo y conserva cada punto de recuperación durante siete días. La bóveda y el rol se conservan si se elimina la pila, por lo que deben revisarse y gestionarse de forma explícita.
+
+**Estado:** plantilla preparada y aceptada por `ValidateTemplate`; no se ha demostrado con ello que la pila esté desplegada ni que un respaldo o restauración haya terminado correctamente. La programación y el panel no acreditan por sí solos un punto de recuperación válido. La evidencia real debe obtenerse de los trabajos y puntos de recuperación de AWS Backup.
+
+El snapshot es una copia del volumen con consistencia ante interrupciones. No incluye la configuración y secretos guardados fuera del volumen ni sustituye el `pg_dump` que se restaura y verifica durante el despliegue. Si EC2 está detenida, el volumen persistente continúa existiendo; el plan no necesita encender la instancia. Crear y conservar snapshots y restaurar volúmenes puede consumir créditos o generar cargos. Consulta [precios de AWS Backup](https://aws.amazon.com/backup/pricing/) y el consumo efectivo antes de ampliar la frecuencia o retención.
+
+La selección limita el plan al ARN del volumen indicado. El rol usa permisos específicos para crear snapshots de ese volumen y utilizar su clave KMS. La eliminación se condiciona al identificador de origen asignado por AWS; estos permisos y la caducidad automática **aún deben verificarse con trabajos reales**. Si AWS rechaza un trabajo o una eliminación, revisa su mensaje, CloudTrail y la política efectiva; no amplíes permisos sin identificar primero la causa.
+
+### Puesta en marcha y comprobación
+
+Antes de crear la pila, comprueba en AWS Settings la región seleccionada y el plan del proyecto. En la cuenta y región correctas, verifica el volumen de datos, su asociación a la instancia y su clave KMS. Los siguientes comandos se ejecutan desde la raíz del repositorio con un perfil autorizado; los valores son ejemplos del entorno académico y deben volver a cotejarse:
+
+```powershell
+aws sts get-caller-identity --profile trazalab-proyecto
+aws ec2 describe-volumes --volume-ids vol-0edcf3f9660ba148c --region us-east-2 --profile trazalab-proyecto
+aws cloudformation validate-template --template-body file://deploy/respaldo/aws/plan-ebs.yaml --region us-east-2 --profile trazalab-proyecto
+```
+
+Para crear o actualizar la pila después de revisar el conjunto de cambios, proporciona el identificador del volumen y el ARN de su clave KMS observados en la respuesta anterior. Sustituye los marcadores, sin incluir credenciales:
+
+```powershell
+aws cloudformation deploy --stack-name trazalab-respaldo-diario-ebs --template-file deploy/respaldo/aws/plan-ebs.yaml --parameter-overrides VolumenPostgresql=vol-REEMPLAZAR ClaveEbsArn=arn:aws:kms:us-east-2:CUENTA:key/CLAVE --capabilities CAPABILITY_IAM --no-execute-changeset --region us-east-2 --profile trazalab-proyecto
+```
+
+Revisa el conjunto de cambios en CloudFormation, en especial el volumen, la clave y el rol; ejecútalo solo si corresponde al entorno previsto. A continuación consulta la salida `BackupPlanId`, la regla y la asignación del volumen. `GetBackupPlan` puede devolver la previsión de próximas ejecuciones cuando el cliente admite `MaxScheduledRunsPreview`; la previsión indica una **hora programada**, no un respaldo completado.
+
+```powershell
+aws cloudformation describe-stacks --stack-name trazalab-respaldo-diario-ebs --region us-east-2 --profile trazalab-proyecto
+aws backup get-backup-plan --backup-plan-id ID_DEL_PLAN --max-scheduled-runs-preview 10 --region us-east-2 --profile trazalab-proyecto
+aws backup list-backup-selections --backup-plan-id ID_DEL_PLAN --region us-east-2 --profile trazalab-proyecto
+aws backup list-backup-jobs --by-resource-arn ARN_DEL_VOLUMEN --region us-east-2 --profile trazalab-proyecto
+aws backup list-recovery-points-by-backup-vault --backup-vault-name trazalab-respaldo-diario-ebs --region us-east-2 --profile trazalab-proyecto
+```
+
+Comprueba el detalle de la selección y, tras la ventana programada, registra el identificador y estado del trabajo, fecha, recurso y punto de recuperación. Un trabajo `COMPLETED` demuestra la creación del snapshot, no que PostgreSQL haya sido restaurado. Para validar recuperación, restaura una copia en un volumen y entorno aislados, sin conectar ni reemplazar el volumen productivo; comprueba allí el arranque y los datos, registra resultados y costos, y gestiona los recursos temporales tras verificar que son los previstos. Confirma también que la retención se cumple al vencer un punto de recuperación. Hasta entonces, ambas comprobaciones permanecen pendientes.
+
 ## Copias históricas de la migración
 
 El bucket también conserva copias puntuales de Fresh Canvas. No contienen roles globales de PostgreSQL, secretos de Kubernetes ni configuración del clúster.
