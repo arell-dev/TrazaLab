@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<body>
+  <section th:fragment="seguridad(llaves, sesiones)" id="contenido-seguridad" class="tab-pane fade" role="tabpanel"
+    aria-labelledby="pestana-seguridad" tabindex="0">
+    <div class="ajustes-columna">
+      <section class="card seguridad-ajuste" aria-labelledby="titulo-llaves">
+        <div class="card-body">
+          <header class="seguridad-ajuste__encabezado">
+            <span class="seguridad-ajuste__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 2 2-2 2 2 2-3 3-2-2-3 3"/></svg>
+            </span>
+            <div>
+              <h2 id="titulo-llaves">Llaves de acceso</h2>
+              <p>Registra y administra tus passkeys.</p>
+            </div>
+          </header>
+          <button class="btn btn-primary ajustes-verificar mb-3" data-abrir-verificacion type="button"
+            th:if="${!#lists.isEmpty(llaves)}">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.4 2.8 8.2 7 10 4.2-1.8 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>Verificar con passkey</span>
+          </button>
+          <ul class="list-group list-group-flush seguridad-ajuste__lista mb-3">
+            <li class="list-group-item px-0 d-flex flex-wrap align-items-center gap-2" th:each="llave : ${llaves}">
+              <div class="me-auto text-break">
+                <strong th:text="${llave.etiqueta}">Llave</strong>
+                <small class="d-block text-body-secondary" th:text="|Último uso ${llave.ultimoUso}|"></small>
+              </div>
+              <button th:if="${#lists.size(llaves) > 1}" class="btn btn-danger btn-sm" type="button"
+                data-confirmar data-accion="retirar-llave" th:attr="data-id=${llave.id},data-etiqueta=${llave.etiqueta},data-retirar-llave=${llave.id}">Retirar</button>
+            </li>
+            <li class="list-group-item px-0 text-body-secondary" th:if="${#lists.isEmpty(llaves)}">Aún no registras una passkey.</li>
+          </ul>
+          <form class="ajustes-formulario" method="post" data-registrar-llave aria-labelledby="titulo-llaves">
+            <div>
+              <label class="form-label" for="etiqueta-llave">Nombre de la passkey</label>
+              <input class="form-control" id="etiqueta-llave" name="etiqueta" type="text" maxlength="100" placeholder="Ej. Llave del laboratorio" required>
+            </div>
+            <button class="btn btn-primary" type="submit">Añadir passkey</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="card seguridad-ajuste" aria-labelledby="titulo-sesiones">
+        <div class="card-body">
+          <header class="seguridad-ajuste__encabezado">
+            <span class="seguridad-ajuste__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><rect x="4" y="3" width="16" height="13" rx="2"/><path d="M8 21h8m-4-5v5M7 7h10m-10 3h6"/></svg>
+            </span>
+            <div>
+              <h2 id="titulo-sesiones">Sesiones activas</h2>
+              <p>Revisa los navegadores conectados a tu cuenta.</p>
+            </div>
+          </header>
+          <ul class="list-group list-group-flush seguridad-ajuste__lista seguridad-ajuste__sesiones">
+            <li class="list-group-item px-0 d-flex flex-wrap align-items-center gap-2" th:each="sesion : ${sesiones}" th:attr="data-sesion=${sesion.id}">
+              <div class="me-auto text-break">
+                <strong th:if="${sesion.actual}">Sesión actual</strong>
+                <span class="d-block small" th:text="${sesion.navegador}">Navegador</span>
+                <small class="text-body-secondary" th:text="|Última actividad ${sesion.ultimoAcceso}|"></small>
+              </div>
+              <button class="btn btn-danger btn-sm" type="button" data-confirmar data-accion="revocar-sesion"
+                th:attr="data-id=${sesion.id},data-actual=${sesion.actual}" th:text="${sesion.actual} ? 'Cerrar esta sesión' : 'Revocar'">Revocar</button>
+            </li>
+          </ul>
+          <p class="text-body-secondary mb-0" th:if="${#lists.isEmpty(sesiones)}">No hay sesiones activas.</p>
+        </div>
+      </section>
+    </div>
+  </section>
+</body>
+
+</html>

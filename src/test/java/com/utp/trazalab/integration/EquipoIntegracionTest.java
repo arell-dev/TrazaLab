@@ -109,7 +109,7 @@ class EquipoIntegracionTest extends BaseIntegracion {
             mockMvc.perform(get("/equipos/buscar").param("texto", consulta))
                     .andExpect(status().isOk())
                     .andExpect(model().attribute("textoBusqueda", consulta))
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("/equipos/buscar?codigoQr=QR-TEST-001")));
+                    .andExpect(content().string(org.hamcrest.Matchers.containsString("href=\"/equipos/QR-TEST-001\"")));
         }
 
         mockMvc.perform(get("/equipos/buscar").param("texto", "  "))
@@ -267,6 +267,49 @@ class EquipoIntegracionTest extends BaseIntegracion {
                         .param("ubicacionId", computadora.getUbicacion().getId().toString())
                         .param("estado", "ESTADO_INVALIDO"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void disponibilidadAplicaModoActivoEnConteosYFiltrosSinCambiarEstadoOperativo() throws Exception {
+        String aula = computadora.getUbicacion().getId().toString();
+        var equipoCritico = computadoras.saveAndFlush(new Computadora("QR-CRITICO", "SERIE-CRITICA", "HP", "Mini", computadora.getUbicacion(), EstadoComputadora.FUERA_DE_SERVICIO));
+        jdbcTemplate.update("INSERT INTO monitor_modo_mantenimiento (modo_id, computadora_id, inicio_usuario_id) VALUES (?, ?, ?), (?, ?, ?)",
+                UUID.randomUUID(), computadora.getId(), tecnico.getId(), UUID.randomUUID(), equipoCritico.getId(), tecnico.getId());
+        jdbcTemplate.update("INSERT INTO monitor_instalacion (instalacion_id, computadora_id, token_hash) VALUES (?, ?, ?)",
+                UUID.randomUUID(), computadora.getId(), "a".repeat(64));
+        jdbcTemplate.update("INSERT INTO monitor_estado_equipo (computadora_id, conectividad, energia, ultima_comunicacion) VALUES (?, 'EN_LINEA', 'ENCENDIDA', statement_timestamp())", computadora.getId());
+
+        var resultado = mockMvc.perform(get("/disponibilidad/resultados").param("ubicacionId", aula).param("estado", "EN_MANTENIMIENTO"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("equiposEnMantenimiento", 1L))
+                .andExpect(model().attribute("equiposFueraDeServicio", 1L))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("En línea")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Última comunicación")))
+                .andReturn();
+        Page<?> pagina = (Page<?>) resultado.getModelAndView().getModel().get("paginaEquipos");
+        assertEquals(List.of(computadora), pagina.getContent());
+        assertEquals(EstadoComputadora.OPERATIVA, computadora.getEstado());
+
+        jdbcTemplate.update("UPDATE monitor_modo_mantenimiento SET fin = statement_timestamp(), fin_usuario_id = ? WHERE computadora_id = ?",
+                tecnico.getId(), computadora.getId());
+        mockMvc.perform(get("/disponibilidad/resultados").param("ubicacionId", aula).param("estado", "EN_MANTENIMIENTO"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("equiposEnMantenimiento", 0L));
+    }
+
+    @Test
+    void observacionesDetalladasRespetanElPermisoDelHistorial() throws Exception {
+        String equipo = computadora.getCodigoQr();
+        var docente = user(reportante.getCorreo()).authorities(new SimpleGrantedAuthority("ROLE_Docente"));
+        mockMvc.perform(get("/monitoreo/equipo/{codigoQr}/resumen", equipo).with(docente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.instalado").value(false))
+                .andExpect(jsonPath("$.inventario").doesNotExist());
+        mockMvc.perform(get("/monitoreo/equipo/{codigoQr}/detalle", equipo).with(docente))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/monitoreo/equipo/{codigoQr}/detalle", equipo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.eventos").isEmpty());
     }
 
     @Test

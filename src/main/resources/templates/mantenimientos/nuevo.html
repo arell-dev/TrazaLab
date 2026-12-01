@@ -58,7 +58,25 @@
                   <h2 class="h4 mb-4" id="titulo-paso-equipo" tabindex="-1">Equipo y tipo</h2>
                   <div class="mb-4">
                     <th:block th:if="${incidenciaOrigenId == null}">
-                      <div th:replace="~{fragments/selector-equipo :: selector}"></div>
+                      <span class="form-label d-block mb-3" id="etiqueta-equipo-mantenimiento">Buscar equipo</span>
+                      <div class="reportes-filtros__busqueda reportes-equipo__control">
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#busqueda'"></use></svg>
+                        <button class="reportes-equipo__abrir" id="abrir-busqueda-equipo" type="button" data-abrir-equipo
+                          data-equipo-vacio="QR, serie, marca, modelo o aula" hidden aria-haspopup="dialog"
+                          aria-controls="dialogo-equipo-mantenimiento"
+                          aria-labelledby="etiqueta-equipo-mantenimiento equipo-mantenimiento-seleccionado"
+                          aria-describedby="abrir-busqueda-equipo-error">
+                          <span class="reportes-equipo__resumen">
+                            <span class="reportes-equipo__ubicacion" id="ubicacion-equipo-mantenimiento" data-ubicacion-equipo hidden></span>
+                            <strong class="reportes-equipo__codigo" id="equipo-mantenimiento-seleccionado" data-equipo-seleccionado>QR, serie, marca, modelo o aula</strong>
+                          </span>
+                          <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#siguiente'"></use></svg>
+                        </button>
+                        <button class="reportes-equipo__quitar" type="button" data-quitar-equipo hidden
+                          aria-label="Quitar equipo seleccionado" title="Quitar equipo seleccionado">
+                          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+                        </button>
+                      </div>
                     </th:block>
                     <div th:if="${incidenciaOrigenId != null}">
                       <label class="form-label" for="busqueda-equipo">Equipo vinculado</label>
@@ -67,7 +85,8 @@
                         <a th:href="@{/incidencias/{id}(id=${incidenciaOrigenId})}" th:text="|incidencia #${incidenciaOrigenId}|">incidencia</a>.
                       </p>
                     </div>
-                    <th:block th:replace="~{fragments/validacion :: campo('busqueda-equipo', 'codigoQr')}"></th:block>
+                    <th:block th:if="${incidenciaOrigenId == null}" th:replace="~{fragments/validacion :: campo('abrir-busqueda-equipo', 'codigoQr')}"></th:block>
+                    <th:block th:unless="${incidenciaOrigenId == null}" th:replace="~{fragments/validacion :: campo('busqueda-equipo', 'codigoQr')}"></th:block>
                   </div>
                   <div class="mb-3">
                     <label class="form-label" for="tipo">Tipo</label>
@@ -171,6 +190,7 @@
                   <p class="mb-2" data-equipo-modelo>—</p>
                   <p class="small text-body-secondary mb-0" data-equipo-ubicacion>—</p>
                   <p class="small text-body-secondary mt-2 mb-0" data-equipo-serie>—</p>
+                  <section th:replace="~{fragments/monitoreo :: panel(null, true)}"></section>
                 </div>
               </aside>
             </div>
@@ -191,6 +211,8 @@
       </main>
     </div>
   </div>
+  <div th:if="${incidenciaOrigenId == null}"
+    th:replace="~{fragments/selector-equipo-modal :: modal('dialogo-equipo-mantenimiento', 'dialogo-equipo-mantenimiento-titulo', 'buscar-equipo-mantenimiento', @{/mantenimientos/nuevo})}"></div>
   <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
   <script type="module" th:src="@{/js/mantenimientos/nuevo.js}"></script>
 </body>

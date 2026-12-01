@@ -125,10 +125,12 @@
             </div>
           </section>
         </section>
+        <section th:replace="~{fragments/monitoreo :: panel(${incidencia.codigoQr}, ${puedeGestionarEquipos})}"></section>
       </main>
     </div>
   </div>
   <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+  <script type="module" th:src="@{/js/componentes/monitoreo.js}"></script>
   <script type="module" th:if="${puedeRegistrarMantenimiento and !incidencia.archivada}" th:src="@{/js/incidencias/diagnostico.js}"></script>
 </body>
 

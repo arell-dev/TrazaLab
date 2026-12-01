@@ -1,0 +1,29 @@
+<th:block xmlns:th="http://www.thymeleaf.org">
+  <dialog th:fragment="modal(dialogoId, tituloId, entradaId, accion)" class="reportes-dialogo" data-selector-equipo-dialog
+    th:id="${dialogoId}" th:attr="data-busqueda-url=@{/api/computadoras/buscar},aria-labelledby=${tituloId}">
+    <div class="reportes-dialogo__contenido">
+      <header class="reportes-dialogo__cabecera">
+        <div>
+          <h2 th:id="${tituloId}">Selecciona un equipo</h2>
+          <p>Filtra por torre, piso y aula; luego busca por QR, serie, marca o modelo.</p>
+        </div>
+        <button class="reportes-dialogo__cerrar" type="button" data-cerrar-equipo aria-label="Cerrar selección de equipo">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+        </button>
+      </header>
+
+      <div th:replace="~{fragments/ubicacion-selectores :: selectores(${pisosPorTorre}, ${aulasDisponibles}, ${accion})}"></div>
+
+      <div class="reportes-dialogo__busqueda">
+        <label th:for="${entradaId}">Buscar equipo</label>
+        <div class="reportes-filtros__busqueda">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#busqueda'"></use></svg>
+          <input class="form-control" th:id="${entradaId}" type="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
+            placeholder="Ej. PC-001, serie o modelo" th:attr="aria-describedby=|${entradaId}-estado|" data-entrada-equipo>
+        </div>
+        <p class="reportes-dialogo__estado" th:id="|${entradaId}-estado|" role="status" data-mensaje-busqueda>Escribe al menos dos caracteres para buscar.</p>
+        <ul class="reportes-dialogo__resultados" aria-label="Equipos encontrados" data-resultados-equipo hidden></ul>
+      </div>
+    </div>
+  </dialog>
+</th:block>

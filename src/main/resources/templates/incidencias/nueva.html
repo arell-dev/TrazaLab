@@ -51,8 +51,28 @@
                                     <section data-step-panel="1" aria-labelledby="titulo-paso-equipo">
                                         <span class="incidencia-paso__numero">PASO 01 · EQUIPO</span>
                                         <h2 class="h4 mb-3" id="titulo-paso-equipo" tabindex="-1"><span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>Identifica el equipo</h2>
-                                        <div th:replace="~{fragments/selector-equipo :: selector}"></div>
-                                        <p th:replace="~{fragments/validacion :: campo('busqueda-equipo','codigoQr')}"></p>
+                                        <div class="mb-3">
+                                            <span class="form-label d-block mb-3" id="etiqueta-equipo-incidencia">Buscar equipo</span>
+                                            <div class="reportes-filtros__busqueda reportes-equipo__control">
+                                                <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#busqueda'"></use></svg>
+                                                <button class="reportes-equipo__abrir" id="abrir-busqueda-equipo" type="button" data-abrir-equipo
+                                                    data-equipo-vacio="QR, serie, marca, modelo o aula" hidden aria-haspopup="dialog"
+                                                    aria-controls="dialogo-equipo-incidencia"
+                                                    aria-labelledby="etiqueta-equipo-incidencia equipo-incidencia-seleccionado"
+                                                    aria-describedby="abrir-busqueda-equipo-error">
+                                                    <span class="reportes-equipo__resumen">
+                                                        <span class="reportes-equipo__ubicacion" id="ubicacion-equipo-incidencia" data-ubicacion-equipo hidden></span>
+                                                        <strong class="reportes-equipo__codigo" id="equipo-incidencia-seleccionado" data-equipo-seleccionado>QR, serie, marca, modelo o aula</strong>
+                                                    </span>
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#siguiente'"></use></svg>
+                                                </button>
+                                                <button class="reportes-equipo__quitar" type="button" data-quitar-equipo hidden
+                                                    aria-label="Quitar equipo seleccionado" title="Quitar equipo seleccionado">
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <p th:replace="~{fragments/validacion :: campo('abrir-busqueda-equipo', 'codigoQr')}"></p>
                                         <div class="alert alert-danger mt-3 mb-0 py-2" data-equipo-error role="alert" hidden></div>
                                     </section>
 
@@ -166,6 +186,7 @@
                                                 <dt class="col-5">Ubicación</dt>
                                                 <dd class="col-7 mb-0 text-break" data-equipo-ubicacion>—</dd>
                                             </dl>
+                                            <section th:replace="~{fragments/monitoreo :: panel(null, ${puedeGestionarEquipos})}"></section>
                                         </div>
 
                                         <div class="card-header d-flex align-items-center justify-content-between gap-2" th:if="${puedeGestionarEquipos}">
@@ -197,6 +218,7 @@
         </div>
     </div>
 
+    <div th:replace="~{fragments/selector-equipo-modal :: modal('dialogo-equipo-incidencia', 'dialogo-equipo-incidencia-titulo', 'buscar-equipo-incidencia', @{/incidencias/nueva})}"></div>
     <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
   <script type="module" th:src="@{/js/incidencias/nueva.js}"></script>
 </body>

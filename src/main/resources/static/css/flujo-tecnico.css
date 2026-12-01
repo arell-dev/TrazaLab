@@ -36,6 +36,10 @@
   font-weight: 700;
 }
 
+.flujo-encabezado__titulo {
+  text-box: trim-both cap alphabetic;
+}
+
 .flujo-panel {
   overflow: hidden;
   background: var(--trazalab-surface);
@@ -938,6 +942,10 @@
   .flujo-pagina-encabezado {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .flujo-pagina-encabezado > .flujo-encabezado {
+    align-items: center;
   }
 
   .flujo-pagina-encabezado > .btn {

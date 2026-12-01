@@ -1,4 +1,4 @@
-import { iniciarSelectorEquipoReporte } from "./selector-equipo.js";
+import { iniciarSelectorEquipoModal } from "../componentes/selector-equipo-modal.js";
 
 const formulario = document.querySelector("[data-reportes-filtros]");
 const contenedor = document.querySelector("[data-reportes-contenedor]");
@@ -8,10 +8,10 @@ const estado = document.querySelector("[data-reportes-estado]");
 const aviso = document.querySelector("[data-reportes-error]");
 const resumenExportacion = exportacion.querySelector("summary");
 const campoEquipo = formulario.elements.codigoQr;
-const selectorEquipo = iniciarSelectorEquipoReporte({
+const selectorEquipo = iniciarSelectorEquipoModal({
   codigoQr: campoEquipo,
   activador: formulario.querySelector("[data-abrir-equipo]"),
-  dialogo: document.querySelector("[data-reportes-equipo-dialog]")
+  dialogo: document.querySelector("[data-selector-equipo-dialog]")
 }, () => cargarResultados(leerConsulta()));
 const nombresFiltros = ["desde", "hasta", "codigoQr", "categoriaFallaId"];
 let temporizador;

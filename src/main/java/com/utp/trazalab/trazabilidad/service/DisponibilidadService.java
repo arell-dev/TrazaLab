@@ -1,5 +1,7 @@
 package com.utp.trazalab.trazabilidad.service;
 
+import com.utp.trazalab.monitor.EstadoMonitor;
+import com.utp.trazalab.monitor.MonitoreoService;
 import com.utp.trazalab.trazabilidad.model.EstadoComputadora;
 import com.utp.trazalab.trazabilidad.model.Computadora;
 import com.utp.trazalab.trazabilidad.model.Ubicacion;
@@ -19,6 +21,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -27,11 +30,13 @@ public class DisponibilidadService {
 
     private final ComputadoraRepository computadoras;
     private final UbicacionRepository ubicaciones;
+    private final MonitoreoService monitoreo;
     private final String sedeActiva;
 
-    public DisponibilidadService(ComputadoraRepository computadoras, UbicacionRepository ubicaciones, @Value("${trazalab.sede-activa}") String sedeActiva) {
+    public DisponibilidadService(ComputadoraRepository computadoras, UbicacionRepository ubicaciones, MonitoreoService monitoreo, @Value("${trazalab.sede-activa}") String sedeActiva) {
         this.computadoras = computadoras;
         this.ubicaciones = ubicaciones;
+        this.monitoreo = monitoreo;
         this.sedeActiva = sedeActiva;
     }
 
@@ -47,10 +52,12 @@ public class DisponibilidadService {
         return opciones;
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Map<String, Object> consultar(Integer ubicacionId, String edificio, Integer piso, String buscar, List<EstadoComputadora> estado, int pagina, boolean consultarResultados) {
         return consultar(ubicacionId, edificio, piso, buscar, estado, pagina, consultarResultados, false);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Map<String, Object> consultarFragmento(Integer ubicacionId, String edificio, Integer piso, String buscar, List<EstadoComputadora> estado, int pagina) {
         return consultar(ubicacionId, edificio, piso, buscar, estado, pagina, true, true);
     }
@@ -118,6 +125,8 @@ public class DisponibilidadService {
                 ? 0
                 : computadoras.countByUbicacion_IdIn(idsUbicacionesPorVerificar);
         Map<Integer, String> etiquetasEquipos = new HashMap<>();
+        Map<Integer, EstadoComputadora> estadosEfectivos = new HashMap<>();
+        Map<Integer, EstadoMonitor> estadosMonitor = Map.of();
         List<Integer> idsUbicacion = ubicacionSeleccionada == null ? List.of() : List.of(ubicacionSeleccionada.getId());
         String busqueda = buscar == null || buscar.isBlank() ? null : buscar.strip();
         List<EstadoComputadora> estadosSeleccionados = estado == null ? List.of() : estado.stream().distinct().toList();
@@ -131,7 +140,8 @@ public class DisponibilidadService {
         if (consultarResultados && !idsUbicacion.isEmpty()) {
             Map<EstadoComputadora, Long> cantidades = new java.util.EnumMap<>(EstadoComputadora.class);
             for (Object[] fila : computadoras.contarPorEstado(idsUbicacion)) {
-                cantidades.put((EstadoComputadora) fila[0], (Long) fila[1]);
+                EstadoComputadora efectivo = estadoEfectivo((EstadoComputadora) fila[0], Boolean.TRUE.equals(fila[2]));
+                cantidades.merge(efectivo, (Long) fila[1], Long::sum);
             }
             equiposOperativos = cantidades.getOrDefault(EstadoComputadora.OPERATIVA, 0L);
             equiposEnMantenimiento = cantidades.getOrDefault(EstadoComputadora.EN_MANTENIMIENTO, 0L);
@@ -139,15 +149,19 @@ public class DisponibilidadService {
             totalEquipos = cantidades.values().stream().mapToLong(Long::longValue).sum();
 
             Pageable pageable = PageRequest.of(Math.max(0, pagina), TAMANO_PAGINA, ordenPorCodigoQr());
-            paginaEquipos = computadoras.filtrarPorUbicaciones(idsUbicacion, busqueda == null ? "" : busqueda, estadosConsulta, pageable);
+            boolean incluyeModo = estadosConsulta.contains(EstadoComputadora.EN_MANTENIMIENTO);
+            paginaEquipos = computadoras.filtrarPorUbicaciones(idsUbicacion, busqueda == null ? "" : busqueda, estadosConsulta, incluyeModo, pageable);
 
             if (!paginaEquipos.hasContent() && paginaEquipos.getTotalPages() > 0) {
                 pageable = PageRequest.of(paginaEquipos.getTotalPages() - 1, TAMANO_PAGINA, ordenPorCodigoQr());
-                paginaEquipos = computadoras.filtrarPorUbicaciones(idsUbicacion, busqueda == null ? "" : busqueda, estadosConsulta, pageable);
+                paginaEquipos = computadoras.filtrarPorUbicaciones(idsUbicacion, busqueda == null ? "" : busqueda, estadosConsulta, incluyeModo, pageable);
             }
 
+            estadosMonitor = monitoreo.estados(paginaEquipos.getContent().stream().map(Computadora::getId).toList());
             for (Computadora computadora : paginaEquipos.getContent()) {
                 etiquetasEquipos.put(computadora.getId(), etiquetaUbicacion(computadora.getUbicacion()));
+                EstadoMonitor monitor = estadosMonitor.get(computadora.getId());
+                estadosEfectivos.put(computadora.getId(), estadoEfectivo(computadora.getEstado(), monitor != null && monitor.mantenimientoActivo()));
             }
         }
 
@@ -163,6 +177,8 @@ public class DisponibilidadService {
         datos.put("ubicacionNoDisponible", ubicacionNoDisponible);
         datos.put("equiposConUbicacionPorVerificar", equiposConUbicacionPorVerificar);
         datos.put("etiquetasEquipos", etiquetasEquipos);
+        datos.put("estadosEfectivos", estadosEfectivos);
+        datos.put("estadosMonitor", estadosMonitor);
         datos.put("paginaEquipos", paginaEquipos);
         datos.put("busqueda", busqueda == null ? "" : busqueda);
         datos.put("estadosSeleccionados", estadosSeleccionados);
@@ -177,6 +193,10 @@ public class DisponibilidadService {
         datos.put("finResultados", finResultados);
         datos.put("paginasVisibles", paginasVisibles(paginaEquipos.getNumber(), paginaEquipos.getTotalPages()));
         return datos;
+    }
+
+    private EstadoComputadora estadoEfectivo(EstadoComputadora estado, boolean modoActivo) {
+        return estado == EstadoComputadora.OPERATIVA && modoActivo ? EstadoComputadora.EN_MANTENIMIENTO : estado;
     }
 
     private Ubicacion buscarAulaFragmento(Integer ubicacionId, String edificio, Integer piso) {

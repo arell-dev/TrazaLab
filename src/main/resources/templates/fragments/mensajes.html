@@ -5,7 +5,7 @@
     <th:block th:fragment="mensajes">
         <div class="toast-container position-fixed bottom-0 end-0 p-3 app-toast-container" th:if="${mensajeExito != null or mensajeInformacion != null}">
             <div class="visually-hidden" role="status" aria-atomic="true" data-toast-estado></div>
-            <div class="toast show app-toast" data-toast th:attr="data-toast-temporal=${mensajeExito == null}">
+            <div class="toast show app-toast" data-toast data-toast-temporal="true">
                 <div class="d-flex align-items-center">
                     <span class="material-symbols-outlined ms-3" th:classappend="${mensajeExito != null} ? 'text-success' : 'text-primary'"
                         th:text="${mensajeExito != null} ? 'check_circle' : 'info'" aria-hidden="true">check_circle</span>

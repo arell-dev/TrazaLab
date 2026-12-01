@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+  <section th:fragment="panel(codigoQr, detalle)" class="border rounded-3 p-3 mt-3 mb-3" aria-label="Monitor del equipo" data-monitoreo-panel hidden
+    th:attr="data-codigo-qr=${codigoQr},data-detalle-monitor=${detalle},data-url-monitoreo=@{/monitoreo/equipo/},data-url-flujo=@{/monitoreo/en-vivo}">
+    <h2 class="h6">Monitor del equipo</h2>
+    <p class="small text-body-secondary mb-0" role="status" data-monitoreo-aviso>Consultando el monitor…</p>
+    <div data-monitoreo-datos hidden>
+      <dl class="small mb-0">
+        <dt>Conectividad</dt><dd data-monitoreo-conectividad></dd>
+        <dt>Energía</dt><dd data-monitoreo-energia></dd>
+        <dt>Última comunicación</dt><dd data-monitoreo-comunicacion></dd>
+        <dt>Modo mantenimiento</dt><dd data-monitoreo-mantenimiento></dd>
+      </dl>
+      <div class="mt-3" th:if="${detalle}">
+        <h3 class="h6">Componentes detectados por Windows</h3>
+        <ul class="small ps-3 mb-3 text-break" data-monitoreo-componentes></ul>
+        <h3 class="h6">Eventos recientes de Windows</h3>
+        <ul class="small ps-3 mb-0 text-break" data-monitoreo-eventos></ul>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

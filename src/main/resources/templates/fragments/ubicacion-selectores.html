@@ -1,0 +1,30 @@
+<th:block xmlns:th="http://www.thymeleaf.org">
+  <form th:fragment="selectores(pisosPorTorre, aulasDisponibles, accion)" class="reportes-dialogo__ubicacion"
+    data-ubicacion-selectores method="get" th:action="${accion}">
+    <div>
+      <label for="edificio">Torre (A/B)</label>
+      <select id="edificio" name="edificio" class="form-select">
+        <option value="">Todas las torres</option>
+        <option th:each="torre : ${pisosPorTorre}" th:value="${torre.key}" th:text="${torre.key}">Torre A</option>
+      </select>
+    </div>
+    <div>
+      <label for="piso">Piso</label>
+      <select id="piso" name="piso" class="form-select">
+        <option value="">Todos los pisos</option>
+        <th:block th:each="torre : ${pisosPorTorre}">
+          <option th:each="numeroPiso : ${torre.value}" th:value="${numeroPiso}"
+            th:attr="data-torre=${torre.key}" th:text="|Piso ${#numbers.formatInteger(numeroPiso, 2)}|">Piso 03</option>
+        </th:block>
+      </select>
+    </div>
+    <div>
+      <label for="ubicacion-id">Aula</label>
+      <select id="ubicacion-id" name="ubicacionId" class="form-select">
+        <option value="">Todas las aulas</option>
+        <option th:each="aula : ${aulasDisponibles}" th:value="${aula.id}"
+          th:attr="data-torre=${aula.edificio},data-piso=${aula.piso}" th:text="${aula.nombre}">A0301</option>
+      </select>
+    </div>
+  </form>
+</th:block>

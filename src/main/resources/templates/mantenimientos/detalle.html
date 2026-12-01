@@ -58,10 +58,12 @@
             </ul>
           </div>
         </section>
+        <section th:replace="~{fragments/monitoreo :: panel(${mantenimiento.codigoQr}, true)}"></section>
       </main>
     </div>
   </div>
   <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+  <script type="module" th:src="@{/js/componentes/monitoreo.js}"></script>
 </body>
 
 </html>

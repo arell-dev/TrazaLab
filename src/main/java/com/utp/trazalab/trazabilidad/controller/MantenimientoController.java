@@ -6,6 +6,7 @@ import com.utp.trazalab.trazabilidad.dto.IncidenciaDetalleDto;
 import com.utp.trazalab.trazabilidad.dto.MantenimientoDetalleDto;
 import com.utp.trazalab.trazabilidad.dto.MantenimientoResumenDto;
 import com.utp.trazalab.trazabilidad.service.ConflictoCampoMantenimientoException;
+import com.utp.trazalab.trazabilidad.service.DisponibilidadService;
 import com.utp.trazalab.trazabilidad.service.IncidenciaService;
 import com.utp.trazalab.trazabilidad.service.MantenimientoService;
 import jakarta.validation.Valid;
@@ -31,10 +32,12 @@ public class MantenimientoController {
 
     private final MantenimientoService mantenimientos;
     private final IncidenciaService incidencias;
+    private final DisponibilidadService disponibilidad;
 
-    public MantenimientoController(MantenimientoService mantenimientos, IncidenciaService incidencias) {
+    public MantenimientoController(MantenimientoService mantenimientos, IncidenciaService incidencias, DisponibilidadService disponibilidad) {
         this.mantenimientos = mantenimientos;
         this.incidencias = incidencias;
+        this.disponibilidad = disponibilidad;
     }
 
     @GetMapping
@@ -73,6 +76,7 @@ public class MantenimientoController {
         model.addAttribute("registroMantenimiento", formulario);
         model.addAttribute("incidenciaOrigenId", incidenciaId);
         prepararModelo(model);
+        agregarOpcionesUbicacion(model);
         return "mantenimientos/nuevo";
     }
 
@@ -153,6 +157,7 @@ public class MantenimientoController {
         }
         model.addAttribute("pasoInicialMantenimiento", paso);
         prepararModelo(model);
+        agregarOpcionesUbicacion(model);
         return "mantenimientos/nuevo";
     }
 
@@ -183,5 +188,11 @@ public class MantenimientoController {
     private void prepararModelo(Model model) {
         model.addAttribute("seccion", "mantenimientos");
         model.addAttribute("titulo", "Mantenimientos");
+    }
+
+    private void agregarOpcionesUbicacion(Model model) {
+        if (model.getAttribute("incidenciaOrigenId") == null) {
+            model.addAllAttributes(disponibilidad.consultarOpcionesUbicacion());
+        }
     }
 }

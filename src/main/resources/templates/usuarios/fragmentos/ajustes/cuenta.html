@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<body>
+  <section th:fragment="cuenta" id="contenido-cuenta" class="tab-pane fade show active" role="tabpanel"
+    aria-labelledby="pestana-cuenta" tabindex="0">
+    <div class="ajustes-columna">
+      <section class="card seguridad-ajuste" aria-labelledby="titulo-datos-cuenta">
+        <div class="card-body">
+          <header class="seguridad-ajuste__encabezado seguridad-ajuste__encabezado--centrado">
+            <span class="seguridad-ajuste__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+            </span>
+            <div>
+              <h2 id="titulo-datos-cuenta">Información de cuenta</h2>
+            </div>
+          </header>
+
+          <dl class="ajustes-datos">
+            <div>
+              <dt>Nombre</dt>
+              <dd th:text="${nombreSesion}">Nombre del usuario</dd>
+            </div>
+            <div>
+              <dt>Correo electrónico</dt>
+              <dd th:text="${correoSesion}">usuario@utp.edu.pe</dd>
+            </div>
+            <div>
+              <dt>Rol</dt>
+              <dd th:text="${rolSesion}">Rol de la cuenta</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    </div>
+  </section>
+</body>
+
+</html>
