@@ -60,6 +60,22 @@ Los resultados por clase quedan en `target/surefire-reports`. No se informa un p
 
 La suite también cubre paginación estable, límites de página, historial por QR y asociación del usuario autenticado. La salida efectiva se debe volver a consultar después de cada cambio; esta matriz no sustituye el XML de Surefire.
 
+## Monitor Windows
+
+Importa la [colección TrazaLab Monitor](trazalab-monitor.postman_collection.json) y selecciona un entorno de Postman local sin sincronizar credenciales. Configura `baseUrl` con el origen HTTPS del backend de ensayo, `correoMonitor` con una cuenta técnica y `codigoInstalacion` y `codigoConsola` con credenciales nuevas emitidas en Seguridad. Usa un QR operativo de prueba. El aprovisionamiento sustituye la instalación anterior de ese QR. Inicia el recorrido desde la primera solicitud. Al terminar, la colección finaliza el modo y revoca la sesión de consola usada en la prueba.
+
+La solicitud opcional **Consultar estado de código emitido desde Seguridad** verifica el recurso web de estado. Después de generar el código en Ajustes, copia el valor `data-emision` de su contenedor a `emisionCodigoId` y define `cookieSeguridad` como `TRAZALAB_SESSION=valor` usando una sesión web vigente del mismo usuario. La respuesta no incluye el código ni su hash y debe incluir `Cache-Control: no-store`.
+
+Para comprobar la actualización en navegador, abre Disponibilidad y la ficha del equipo. Selecciona el mismo QR en los asistentes de Incidencias y Mantenimiento. Con el flujo SSE activo, envía una observación con UUID y comprueba que aparece en la pantalla abierta, que los filtros se recalculan al activar y finalizar el modo y que se conserva el borrador. Correlaciona el envío, recepción y primer render por UUID. Registra el máximo de la corrida, con objetivo de 1000 ms desde la observación disponible o el cambio confirmado. Para el silencio, comprueba por separado el plazo de 15 segundos y cuánto tarda en mostrarse.
+
+La verificación de una instalación debe incluir inicio automático, cierre normal, interrupción brusca, recuperación de la comunicación, reenvío sin duplicados y TLS con certificado no confiable. Registra el resultado por separado de las comprobaciones de la API y de las mediciones del prototipo anterior.
+
+En el ensayo local con PostgreSQL 16, `clean verify` aprobó 105 pruebas. Chrome verificó una passkey virtual y Newman aprobó 13 solicitudes y 19 aserciones a través de HTTPS. El trayecto desde el envío por API hasta el render registró 77 ms de máximo con un equipo de ensayo y 134 ms con 20 equipos simulados. El cambio a sin comunicación apareció a los 15,16 s desde la última señal.
+
+El 30/11/2026, `mvn verify` ejecutó 107 pruebas con PostgreSQL 16.15 mediante Testcontainers: 107 aprobadas, sin fallos, errores ni omisiones; el empaquetado de Spring Boot también terminó correctamente. Flyway aplicó V1–V15. `MonitorIntegracionTest` comprobó códigos activos, sustituidos, usados y vencidos y verificó que la consulta de estado no expone el código; también se comprobó que el perfil local inicia la firma efímera de tokens. `node --check`, la sintaxis JSON de la colección Postman y `git diff --check` pasaron. La revisión visual de Ajustes queda pendiente: el servidor local redirigió a inicio de sesión y no había una sesión autenticada disponible para inspeccionar los ajustes.
+
+El ensayo nativo en primer plano rechazó un certificado sin confianza, vinculó el equipo con el certificado reconocido, leyó 14 componentes y rechazó el código de consola reutilizado. PostgreSQL recibió inicio e inventario del ejecutable. En el arranque por `localhost`, la recepción tardó 2092 y 1329 ms, respectivamente. Al repetir por IPv4 local con el mismo ejecutable y certificado válido para esa dirección, tardó 82 y 19 ms. El límite de un segundo queda verificado para el ensayo web con la conexión activa. La instalación como servicio en una PC de laboratorio, los eventos físicos y la comprobación a través del proxy publicado quedan pendientes.
+
 ## Límites conocidos
 
 - La pantalla de escaneo incluye cámara y entrada manual; el formulario de incidencia recibe el QR como texto. La lectura con cámara en dispositivos físicos sigue sin verificarse.

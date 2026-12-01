@@ -1,6 +1,6 @@
 # Arquitectura de TrazaLab
 
-El [diagrama editable de arquitectura](Diagrama%20Arquitectura%20y%20Trazabilidad.drawio) refleja los módulos web, servicios, persistencia y comprobaciones de salud de la estructura actual. El agente complementario tiene una demo independiente en Rust; la integración autenticada con el backend sigue pendiente. Se verificaron la estructura XML, las referencias internas y la presentación de sus tres páginas en draw.io.
+El [diagrama editable de arquitectura](Diagrama%20Arquitectura%20y%20Trazabilidad.drawio) documenta los módulos web, servicios, persistencia y comprobaciones de salud previos a la integración del monitor. La sección [Monitoreo de equipos](#monitoreo-de-equipos) describe el flujo incorporado en la implementación actual.
 
 ## Criterio de diseño
 
@@ -45,6 +45,7 @@ com.utp.trazalab
 |-- exception            Excepciones y respuestas REST
 |-- logging              Eventos de aplicacion
 |-- usuarios             Cuentas, roles y seguridad
+|-- monitor              Instalaciones, estado, eventos y flujo web en vivo
 |-- trazabilidad         Equipos, incidencias, historial y mantenimientos
 |   |-- controller       Solicitudes MVC y API de equipos
 |   |   `-- form         Formularios web de incidencias y mantenimiento
@@ -78,8 +79,16 @@ static/
 | `trazabilidad` | Disponibilidad, QR, incidencias, historial, fallas y mantenimientos | Flujos web y API en el código |
 | `reportes` | Consulta y exportación de recurrencias | CSV, XLSX y PDF para fallas clasificadas |
 | `app`, `config`, `exception`, `logging` | Arranque, reloj, errores y eventos transversales | Implementación compartida |
-| Demo del agente `Proyecto/trazalab-monitor` | Recolección local en Windows y visualización de CPU, GPU, RAM, disco y red del equipo y del proceso | Implementada como demo local en Rust; API HTTP solo en `127.0.0.1`; no envía información al backend |
-| Integración con agente | Recibir observaciones del agente por la API Spring Boot | Diseñada; contrato, autenticación y autorización pendientes |
+| Agente `Proyecto/trazalab-monitor` | Servicio de Windows y consola Rust con identidad, componentes, eventos y diagnóstico de conexión | Incluye entrega por HTTPS y cola local. El portal oficial administra el aprovisionamiento y las sesiones. |
+| Integración con agente | Recibir y mostrar observaciones y coordinar el modo mantenimiento | API `/api/v1/monitor`, PostgreSQL y actualizaciones por SSE en las vistas técnicas. |
+
+## Monitoreo de equipos
+
+Una instalación pertenece a una computadora existente. Spring resuelve a partir de la credencial el equipo, su catálogo, ubicación y permisos. El servicio Windows envía señales y eventos desde una identidad de instalación. Los operadores de consola abren una sesión distinta con correo y un código de un uso generado en Seguridad tras verificación WebAuthn. La vigencia del código es de 60 minutos. Los roles de operación son Administrador, Técnico de Soporte y Técnico de Laboratorio.
+
+V14 agrega instalaciones, sesiones, último estado, historial automático y modo mantenimiento. V15 registra el estado de los códigos de aprovisionamiento y consola para consultar su emisión sin exponer el código. La recepción deduplica por instalación y UUID y conserva las horas de observación y recepción. Una señal cada 5 segundos indica comunicación y la ausencia de señales durante 15 segundos cambia la conectividad. La energía procede de evidencia de Windows. El modo mantenimiento registra inicio y fin con actor y fecha. Disponibilidad usa ese modo como una condición temporal y conserva la precedencia de fuera de servicio.
+
+El backend emite SSE tras confirmar los cambios. Disponibilidad actualiza el equipo o el aula. Equipos incorpora los eventos e inventario observado. Incidencias y Mantenimientos muestran el contexto del equipo seleccionado. Las observaciones complementan el historial técnico, que conserva la autoría y el flujo de diagnóstico, intervención y asignación de componentes. Consultar los [casos y la colección de prueba](../testing/README.md#monitor-windows).
 
 ## Autenticación y autorización
 
@@ -101,6 +110,8 @@ La cadena Resource Server de `/api/v1` usa Nimbus para verificar JWT RS256 y val
 - V11 amplía las categorías y los tipos de síntoma, conserva el detalle de «Otro» y exige clasificación en incidencias nuevas. Las incidencias históricas sin clasificación se preservan.
 - V12 incorpora las sesiones JDBC, el registro de sesiones autenticadas, los desafíos y las credenciales WebAuthn, los códigos de activación y el límite de intentos. PostgreSQL incrementa la versión de seguridad de la cuenta al cambiar sus datos de acceso, rol o estado.
 - V13 distingue la sesión completa de la verificación reciente y conserva los hashes de los identificadores de navegadores reconocidos con su caducidad y versión de seguridad.
+- V14 incorpora los registros de monitoreo e identidad de instalación, el acceso de consola y la auditoría del modo mantenimiento.
+- V15 conserva estados de los códigos de aprovisionamiento y consola para comprobar su emisión y vigencia sin revelar su valor.
 - Un mantenimiento correctivo requiere una falla confirmada de una incidencia del mismo equipo. Guardar un mantenimiento vinculado actualiza en una transacción el historial, los componentes y el estado de la incidencia.
 
 Las entidades principales se guardan con Spring Data JPA. `MantenimientoService` coordina la transacción y `AsignacionComponenteRepository` usa `JdbcTemplate` para el historial temporal de asignaciones y la relación de acciones de componentes. `ReporteRepository` usa una consulta SQL agrupada y parametrizada para contar fallas y filtrar periodo, equipo y categoría general.

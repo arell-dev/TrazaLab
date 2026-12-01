@@ -28,6 +28,8 @@ El alta de cuentas y los cambios de contraseña, estado o rol se realizan en Pos
 
 `POST /usuarios/seguridad/tokens` devuelve el JWT en `token`, el esquema `Bearer` en `tipo` y `300` segundos en `expiraEn`. Envía el token en `Authorization: Bearer <token>`. Para continuar después de su vencimiento, emite otro desde Seguridad con WebAuthn reciente. La API recibe solo consultas. Las operaciones de trazabilidad se realizan con la sesión web.
 
+En el perfil local, si no se configura `trazalab.security.jwt.private-key`, TrazaLab genera una clave RSA de 3072 bits solo en memoria para permitir probar la emisión. Los tokens emitidos dejan de verificarse al reiniciar la aplicación. Los perfiles distintos de `local` requieren una clave privada configurada; producción falla al iniciar si falta. No uses la clave temporal local para integrar clientes persistentes.
+
 | Consulta | Parámetros | Roles |
 |---|---|---|
 | `GET /api/v1/computadoras/buscar` | `texto` | Todos |
