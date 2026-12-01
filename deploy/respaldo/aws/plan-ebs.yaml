@@ -1,0 +1,132 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Respaldo diario del volumen de PostgreSQL de TrazaLab en AWS Backup.
+
+Parameters:
+  VolumenPostgresql:
+    Type: String
+    Description: Identificador del volumen EBS de datos de PostgreSQL confirmado para este entorno.
+    AllowedPattern: '^vol-[a-f0-9]{8,17}$'
+  ClaveEbsArn:
+    Type: String
+    Description: ARN de la clave KMS del volumen EBS confirmado para este entorno.
+    AllowedPattern: '^arn:[a-z0-9-]+:kms:[a-z0-9-]+:[0-9]{12}:key/[a-zA-Z0-9-]+$'
+
+Resources:
+  Boveda:
+    Type: AWS::Backup::BackupVault
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BackupVaultName: trazalab-respaldo-diario-ebs
+      BackupVaultTags:
+        Proyecto: TrazaLab
+
+  RolRespaldo:
+    Type: AWS::IAM::Role
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: backup.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: respaldo-volumen-postgresql
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ConsultarVolumenesYRemanentes
+                Effect: Allow
+                Action:
+                  - ec2:DescribeVolumes
+                  - ec2:DescribeSnapshots
+                  - ec2:DescribeTags
+                Resource: '*'
+              - Sid: CrearSnapshotDelVolumen
+                Effect: Allow
+                Action: ec2:CreateSnapshot
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:volume/${VolumenPostgresql}'
+                  - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}::snapshot/*'
+              - Sid: EtiquetarSnapshot
+                Effect: Allow
+                Action: ec2:CreateTags
+                Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}::snapshot/*'
+              - Sid: RetirarSnapshotDelVolumen
+                Effect: Allow
+                Action: ec2:DeleteSnapshot
+                Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}::snapshot/*'
+                Condition:
+                  StringEquals:
+                    'aws:ResourceTag/aws:backup:source-resource': !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:volume/${VolumenPostgresql}'
+              - Sid: ConsultarClave
+                Effect: Allow
+                Action: kms:DescribeKey
+                Resource: !Ref ClaveEbsArn
+              - Sid: OtorgarAccesoParaElRespaldo
+                Effect: Allow
+                Action: kms:CreateGrant
+                Resource: !Ref ClaveEbsArn
+                Condition:
+                  Bool:
+                    'kms:GrantIsForAWSResource': 'true'
+              - Sid: CifrarSnapshotEbs
+                Effect: Allow
+                Action:
+                  - kms:GenerateDataKeyWithoutPlaintext
+                  - kms:ReEncryptTo
+                  - kms:ReEncryptFrom
+                Resource: !Ref ClaveEbsArn
+                Condition:
+                  StringEquals:
+                    'kms:ViaService': !Sub 'ec2.${AWS::Region}.${AWS::URLSuffix}'
+                  ForAnyValue:StringEquals:
+                    'kms:EncryptionContextKeys': 'aws:ebs:id'
+              - Sid: EtiquetarPuntoDeRecuperacion
+                Effect: Allow
+                Action: backup:TagResource
+                Resource: !Sub 'arn:${AWS::Partition}:backup:${AWS::Region}:${AWS::AccountId}:recovery-point:*'
+      Tags:
+        - Key: Proyecto
+          Value: TrazaLab
+
+  PlanRespaldo:
+    Type: AWS::Backup::BackupPlan
+    Properties:
+      BackupPlan:
+        BackupPlanName: trazalab-respaldo-diario-ebs
+        BackupPlanRule:
+          - RuleName: respaldo-diario-ebs
+            TargetBackupVault: !Ref Boveda
+            ScheduleExpression: 'cron(0 2 * * ? *)'
+            ScheduleExpressionTimezone: America/Lima
+            StartWindowMinutes: 60
+            CompletionWindowMinutes: 1440
+            Lifecycle:
+              DeleteAfterDays: 7
+            RecoveryPointTags:
+              Proyecto: TrazaLab
+              Origen: PostgreSQL-EBS
+      BackupPlanTags:
+        Proyecto: TrazaLab
+
+  SeleccionVolumen:
+    Type: AWS::Backup::BackupSelection
+    Properties:
+      BackupPlanId: !Ref PlanRespaldo
+      BackupSelection:
+        SelectionName: trazalab-volumen-postgresql
+        IamRoleArn: !GetAtt RolRespaldo.Arn
+        Resources:
+          - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:volume/${VolumenPostgresql}'
+
+Outputs:
+  BackupPlanId:
+    Description: Identificador que consulta el panel para conocer la próxima ejecución.
+    Value: !Ref PlanRespaldo
+  BackupVaultName:
+    Description: Bóveda de recuperación de snapshots EBS.
+    Value: !Ref Boveda
