@@ -26,7 +26,7 @@
             <div class="ubicacion-selector__controls">
               <div class="ubicacion-selector__field">
                 <label class="ubicacion-selector__label" for="edificio">Torre</label>
-                <select class="form-select" id="edificio" name="edificio" required>
+                <select class="form-select" id="edificio" name="edificio" data-ubicacion-torre required>
                   <option value="" th:selected="${edificioSeleccionado == null}">Selecciona una torre</option>
                   <option th:each="torre : ${pisosPorTorre}"
                           th:value="${torre.key}"
@@ -36,7 +36,7 @@
               </div>
               <div class="ubicacion-selector__field">
                 <label class="ubicacion-selector__label" for="piso">Piso</label>
-                <select class="form-select" id="piso" name="piso" required>
+                <select class="form-select" id="piso" name="piso" data-ubicacion-piso required>
                   <option value="" th:selected="${pisoSeleccionado == null}">Selecciona un piso</option>
                   <th:block th:each="torre : ${pisosPorTorre}">
                     <option th:each="numeroPiso : ${torre.value}"
@@ -49,7 +49,7 @@
               </div>
               <div class="ubicacion-selector__field">
                 <label class="ubicacion-selector__label" for="ubicacion-id">Aula</label>
-                <select class="form-select" id="ubicacion-id" name="ubicacionId" required>
+                <select class="form-select" id="ubicacion-id" name="ubicacionId" data-ubicacion-aula required>
                   <option value="" th:selected="${ubicacionSeleccionada == null}">Selecciona un aula</option>
                   <option th:each="aula : ${aulasDisponibles}"
                           th:value="${aula.id}"

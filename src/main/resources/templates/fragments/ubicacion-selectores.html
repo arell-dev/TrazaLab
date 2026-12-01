@@ -1,17 +1,17 @@
 <th:block xmlns:th="http://www.thymeleaf.org">
-  <form th:fragment="selectores(pisosPorTorre, aulasDisponibles, accion)" class="reportes-dialogo__ubicacion"
+  <form th:fragment="selectores(pisosPorTorre, aulasDisponibles, accion, prefijo)" class="reportes-dialogo__ubicacion"
     data-ubicacion-selectores method="get" th:action="${accion}">
     <div>
-      <label for="edificio">Torre (A/B)</label>
-      <select id="edificio" name="edificio" class="form-select">
-        <option value="">Todas las torres</option>
+      <label th:for="|torre-${prefijo}|">Torre (A/B)</label>
+      <select th:id="|torre-${prefijo}|" name="edificio" class="form-select" data-ubicacion-torre>
+        <option value="" th:text="${prefijo == 'alta-monitor' ? 'Selecciona una torre' : 'Todas las torres'}">Todas las torres</option>
         <option th:each="torre : ${pisosPorTorre}" th:value="${torre.key}" th:text="${torre.key}">Torre A</option>
       </select>
     </div>
     <div>
-      <label for="piso">Piso</label>
-      <select id="piso" name="piso" class="form-select">
-        <option value="">Todos los pisos</option>
+      <label th:for="|piso-${prefijo}|">Piso</label>
+      <select th:id="|piso-${prefijo}|" name="piso" class="form-select" data-ubicacion-piso>
+        <option value="" th:text="${prefijo == 'alta-monitor' ? 'Selecciona un piso' : 'Todos los pisos'}">Todos los pisos</option>
         <th:block th:each="torre : ${pisosPorTorre}">
           <option th:each="numeroPiso : ${torre.value}" th:value="${numeroPiso}"
             th:attr="data-torre=${torre.key}" th:text="|Piso ${#numbers.formatInteger(numeroPiso, 2)}|">Piso 03</option>
@@ -19,9 +19,9 @@
       </select>
     </div>
     <div>
-      <label for="ubicacion-id">Aula</label>
-      <select id="ubicacion-id" name="ubicacionId" class="form-select">
-        <option value="">Todas las aulas</option>
+      <label th:for="|aula-${prefijo}|">Aula</label>
+      <select th:id="|aula-${prefijo}|" name="ubicacionId" class="form-select" data-ubicacion-aula>
+        <option value="" th:text="${prefijo == 'alta-monitor' ? 'Selecciona un aula' : 'Todas las aulas'}">Todas las aulas</option>
         <option th:each="aula : ${aulasDisponibles}" th:value="${aula.id}"
           th:attr="data-torre=${aula.edificio},data-piso=${aula.piso}" th:text="${aula.nombre}">A0301</option>
       </select>
