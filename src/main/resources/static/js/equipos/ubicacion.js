@@ -1,8 +1,7 @@
-export function inicializarUbicacion(alCambiar) {
-  const formulario = document.querySelector("[data-ubicacion-selectores]");
-  const torre = formulario.querySelector("#edificio");
-  const piso = formulario.querySelector("#piso");
-  const aula = formulario.querySelector("#ubicacion-id");
+export function inicializarUbicacion(alCambiar, formulario = document.querySelector("[data-ubicacion-selectores]"), seleccionarPrimera = true) {
+  const torre = formulario.querySelector("[data-ubicacion-torre]") ?? formulario.querySelector("#edificio");
+  const piso = formulario.querySelector("[data-ubicacion-piso]") ?? formulario.querySelector("#piso");
+  const aula = formulario.querySelector("[data-ubicacion-aula]") ?? formulario.querySelector("#ubicacion-id");
   const opcionesPiso = Array.from(piso.querySelectorAll("option[data-torre]"));
   const opcionesAula = Array.from(aula.querySelectorAll("option[data-torre]"));
 
@@ -21,15 +20,15 @@ export function inicializarUbicacion(alCambiar) {
 
   torre.addEventListener("change", () => {
     actualizar();
-    piso.value = opcionesPiso.find((opcion) => !opcion.hidden)?.value || "";
+    piso.value = seleccionarPrimera ? opcionesPiso.find((opcion) => !opcion.hidden)?.value || "" : "";
     actualizar();
-    aula.value = opcionesAula.find((opcion) => !opcion.hidden)?.value || "";
+    aula.value = seleccionarPrimera ? opcionesAula.find((opcion) => !opcion.hidden)?.value || "" : "";
     alCambiar();
   });
 
   piso.addEventListener("change", () => {
     actualizar();
-    aula.value = opcionesAula.find((opcion) => !opcion.hidden)?.value || "";
+    aula.value = seleccionarPrimera ? opcionesAula.find((opcion) => !opcion.hidden)?.value || "" : "";
     alCambiar();
   });
 

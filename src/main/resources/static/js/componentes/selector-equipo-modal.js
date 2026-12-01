@@ -12,9 +12,9 @@ export function iniciarSelectorEquipoModal({ codigoQr, activador, dialogo }, alS
   const entrada = dialogo.querySelector("[data-entrada-equipo]");
   const resultados = dialogo.querySelector("[data-resultados-equipo]");
   const mensaje = dialogo.querySelector("[data-mensaje-busqueda]");
-  const campoTorre = dialogo.querySelector("#edificio");
-  const campoPiso = dialogo.querySelector("#piso");
-  const campoAula = dialogo.querySelector("#ubicacion-id");
+  const campoTorre = dialogo.querySelector("[data-ubicacion-torre]");
+  const campoPiso = dialogo.querySelector("[data-ubicacion-piso]");
+  const campoAula = dialogo.querySelector("[data-ubicacion-aula]");
   const formularioUbicacion = dialogo.querySelector("[data-ubicacion-selectores]");
   let temporizador;
   let consulta;
@@ -148,7 +148,7 @@ export function iniciarSelectorEquipoModal({ codigoQr, activador, dialogo }, alS
     temporizador = window.setTimeout(() => buscar(texto, ubicacionId), 300);
   }
 
-  const ubicacion = formularioUbicacion ? inicializarUbicacion(programarBusqueda) : null;
+  const ubicacion = formularioUbicacion ? inicializarUbicacion(programarBusqueda, formularioUbicacion) : null;
 
   activador.addEventListener("click", () => {
     if (!dialogo.open) {

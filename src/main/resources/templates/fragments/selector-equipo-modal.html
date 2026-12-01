@@ -12,7 +12,7 @@
         </button>
       </header>
 
-      <div th:replace="~{fragments/ubicacion-selectores :: selectores(${pisosPorTorre}, ${aulasDisponibles}, ${accion})}"></div>
+      <div th:replace="~{fragments/ubicacion-selectores :: selectores(${pisosPorTorre}, ${aulasDisponibles}, ${accion}, 'equipo')}"></div>
 
       <div class="reportes-dialogo__busqueda">
         <label th:for="${entradaId}">Buscar equipo</label>
