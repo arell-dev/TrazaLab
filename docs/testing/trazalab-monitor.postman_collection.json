@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "TrazaLab · Monitor Windows",
-    "description": "Ejecuta en una base de ensayo con HTTPS. Crea un entorno local de Postman, sin sincronizar credenciales, y define baseUrl, codigoInstalacion, correoMonitor y codigoConsola. TrazaLab emite los códigos en Seguridad. El flujo guarda los tokens en el entorno seleccionado y finaliza el modo y la sesión. El aprovisionamiento sustituye la instalación vigente de ese QR.",
+    "description": "Ejecuta en una base de ensayo con HTTPS. Crea un entorno local de Postman, sin sincronizar credenciales, y define baseUrl, codigoInstalacion, correoMonitor y codigoConsola. TrazaLab emite los códigos en Seguridad. Para autorizar una PC nueva, añade numeroSerieEquipo, marcaEquipo y modeloEquipo con los datos confirmados del equipo. El flujo guarda los tokens en el entorno seleccionado y finaliza el modo y la sesión.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -17,7 +17,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"codigo\": \"{{codigoInstalacion}}\"\n}",
+          "raw": "{\n  \"codigo\": \"{{codigoInstalacion}}\",\n  \"numeroSerie\": \"{{numeroSerieEquipo}}\",\n  \"marca\": \"{{marcaEquipo}}\",\n  \"modelo\": \"{{modeloEquipo}}\"\n}",
           "options": {
             "raw": {
               "language": "json"

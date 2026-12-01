@@ -1,6 +1,8 @@
 package com.utp.trazalab.usuarios.security;
 
 import com.utp.trazalab.trazabilidad.service.DisponibilidadService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
@@ -183,6 +185,13 @@ class SeguridadController {
                 .body(monitor.emitirAprovisionamiento(identidad(autenticacion), navegadorId(solicitud), datos.codigoQr()));
     }
 
+    @PostMapping("/usuarios/seguridad/monitor/altas")
+    @ResponseBody
+    ResponseEntity<MonitorCredenciales.CodigoEmitido> autorizarAltaMonitor(@Valid @RequestBody UbicacionAlta datos, Authentication autenticacion, HttpServletRequest solicitud) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(monitor.emitirAutorizacionAlta(
+                identidad(autenticacion), navegadorId(solicitud), datos.ubicacionId()));
+    }
+
     @PostMapping("/usuarios/seguridad/monitor/instalaciones/revocar")
     @ResponseBody
     ResponseEntity<Void> revocarInstalacionMonitor(@RequestBody CodigoQr datos, Authentication autenticacion, HttpServletRequest solicitud) {
@@ -221,6 +230,9 @@ class SeguridadController {
             csrf.saveToken(null, solicitud, respuesta);
         }
         REGISTRO_SEGURIDAD.info("WebAuthn verificado para usuario_id={}", anterior.identidad().usuarioId());
+    }
+
+    record UbicacionAlta(@NotNull Integer ubicacionId) {
     }
 
     private String rotarNavegador(HttpServletRequest solicitud, String anterior) {

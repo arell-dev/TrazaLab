@@ -99,7 +99,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, SEGURIDAD + "/monitor/codigos/*").hasAnyAuthority(MANTENIMIENTO.autoridades())
                         .requestMatchers(HttpMethod.POST, SEGURIDAD + "/tokens", SEGURIDAD + "/llaves/retirar", SEGURIDAD + "/sesiones/*/revocar").hasAnyAuthority(CONSULTAR_EQUIPO.autoridades())
                         .requestMatchers(HttpMethod.POST, SEGURIDAD + "/monitor/codigo", SEGURIDAD + "/monitor/sesiones/*/revocar").hasAnyAuthority(MANTENIMIENTO.autoridades())
-                        .requestMatchers(HttpMethod.POST, SEGURIDAD + "/monitor/instalaciones", SEGURIDAD + "/monitor/instalaciones/revocar").hasAnyAuthority(ADMINISTRAR_MONITOR.autoridades())
+                        .requestMatchers(HttpMethod.POST, SEGURIDAD + "/monitor/instalaciones", SEGURIDAD + "/monitor/instalaciones/revocar",
+                                SEGURIDAD + "/monitor/altas").hasAnyAuthority(ADMINISTRAR_MONITOR.autoridades())
                         .requestMatchers("/usuarios/**").denyAll()
                         .requestMatchers(HttpMethod.GET, "/monitoreo/en-vivo", "/monitoreo/equipo/*/resumen").hasAnyAuthority(CONSULTAR_EQUIPO.autoridades())
                         .requestMatchers(HttpMethod.GET, "/monitoreo/equipo/*/detalle").hasAnyAuthority(CONSULTAR_HISTORIAL.autoridades())

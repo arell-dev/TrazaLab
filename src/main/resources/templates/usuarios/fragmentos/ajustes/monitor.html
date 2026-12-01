@@ -74,7 +74,7 @@
             </span>
             <div>
               <h2 id="titulo-instalacion-monitor">Instalación</h2>
-              <p>Vincula un monitor al equipo. El código vence en 15 minutos.</p>
+              <p>Vincula el monitor a una PC existente o autoriza el alta de una PC nueva. El código vence en 15 minutos.</p>
             </div>
           </header>
 
@@ -105,8 +105,36 @@
             <button class="btn btn-primary" type="submit" data-accion="generar-instalacion">Generar código</button>
           </form>
 
+          <form class="ajustes-formulario mt-4" data-formulario-alta-monitor>
+            <h3 class="h5 mb-0">Autorizar una PC nueva</h3>
+            <p class="small text-body-secondary mb-0">La PC obtiene serie, marca y modelo durante la instalación. El código autoriza una PC y vence en 15 minutos.</p>
+            <div>
+              <span class="form-label" id="etiqueta-ubicacion-alta-monitor">Aula destino</span>
+              <div class="reportes-filtros__busqueda ajustes-selector-equipo">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+                <button class="reportes-equipo__abrir" id="boton-ubicacion-alta-monitor" type="button"
+                  data-abrir-ubicacion aria-haspopup="dialog" aria-controls="dialogo-ubicacion-alta-monitor"
+                  aria-labelledby="etiqueta-ubicacion-alta-monitor ubicacion-alta-seleccionada">
+                  <span class="reportes-equipo__resumen">
+                    <span class="reportes-equipo__ubicacion" data-ubicacion-alta-resumen hidden></span>
+                    <strong class="reportes-equipo__codigo" id="ubicacion-alta-seleccionada" data-ubicacion-alta-etiqueta>Selecciona un aula</strong>
+                  </span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#siguiente'"></use></svg>
+                </button>
+                <button class="reportes-equipo__quitar" type="button" data-quitar-ubicacion hidden
+                  aria-label="Quitar aula seleccionada" title="Quitar aula seleccionada">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+                </button>
+              </div>
+              <input id="ubicacion-alta-monitor" name="ubicacionId" type="hidden" data-ubicacion-alta-id>
+            </div>
+            <div>
+              <button class="btn btn-outline-primary" type="submit">Autorizar instalación</button>
+            </div>
+          </form>
+
           <div class="seguridad-codigo mt-4" data-codigo-instalacion hidden>
-            <label class="form-label" for="codigo-instalacion-monitor">Código de instalación</label>
+            <label class="form-label" for="codigo-instalacion-monitor">Código de vinculación</label>
             <div class="seguridad-secreto">
               <input class="form-control font-monospace" id="codigo-instalacion-monitor" type="password" data-codigo-valor
                 aria-describedby="ayuda-codigo-instalacion" autocomplete="off" spellcheck="false" readonly>
@@ -150,7 +178,7 @@
           </button>
         </header>
 
-        <div th:replace="~{fragments/ubicacion-selectores :: selectores(${pisosPorTorre}, ${aulasDisponibles}, @{/usuarios/seguridad})}"></div>
+        <div th:replace="~{fragments/ubicacion-selectores :: selectores(${pisosPorTorre}, ${aulasDisponibles}, @{/usuarios/seguridad}, 'monitor-equipo')}"></div>
 
         <div class="reportes-dialogo__busqueda">
           <label for="buscar-equipo-monitor">Código QR</label>
@@ -164,6 +192,27 @@
             Escribe al menos dos caracteres para buscar.
           </p>
           <ul class="reportes-dialogo__resultados" aria-label="Equipos encontrados" data-resultados-equipo hidden></ul>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="reportes-dialogo" id="dialogo-ubicacion-alta-monitor" data-dialogo-ubicacion-alta th:if="${administraMonitor}"
+      aria-labelledby="dialogo-ubicacion-alta-titulo">
+      <div class="reportes-dialogo__contenido">
+        <header class="reportes-dialogo__cabecera">
+          <div>
+            <h2 id="dialogo-ubicacion-alta-titulo">Seleccionar aula destino</h2>
+            <p>Elige la torre, el piso y el aula donde se instalará la PC nueva.</p>
+          </div>
+          <button class="reportes-dialogo__cerrar" type="button" data-cerrar-ubicacion aria-label="Cerrar selección de aula">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+          </button>
+        </header>
+
+        <div th:replace="~{fragments/ubicacion-selectores :: selectores(${pisosPorTorre}, ${aulasDisponibles}, @{/usuarios/seguridad}, 'alta-monitor')}"></div>
+
+        <div class="d-flex justify-content-end">
+          <button class="btn btn-primary" type="button" data-confirmar-ubicacion>Usar esta aula</button>
         </div>
       </div>
     </dialog>
