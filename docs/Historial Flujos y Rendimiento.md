@@ -1,5 +1,7 @@
 # Historial de Flujos y Rendimiento
 
+> Registro histórico: los estados y mediciones corresponden a las fechas indicadas. Para el estado vigente, consulta el [índice de documentación](README.md), el código y las guías actuales.
+
 Los números de las entradas conservan su identificador original; el contenido describe decisiones y resultados de esa etapa.
 
 ## 01. Consultas y exportaciones paginadas

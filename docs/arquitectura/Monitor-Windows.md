@@ -1,6 +1,6 @@
 # Integración del agente Windows
 
-Estado local de implementación: 01/12/2026. El backend Spring Boot y PostgreSQL son la autoridad del catálogo; el agente Rust solo observa el equipo y se comunica con la API por HTTPS. No hay acceso remoto de terminal ni escritura directa desde el agente a PostgreSQL.
+Estado de implementación: 01/12/2026. El backend Spring Boot y PostgreSQL son la autoridad del catálogo; el agente Rust solo observa el equipo y se comunica con la API por HTTPS. No hay acceso remoto de terminal ni escritura directa desde el agente a PostgreSQL.
 
 ## Recorrido de alta
 
@@ -42,6 +42,6 @@ La última ejecución local de `mvn verify` aplicó V1–V17 en PostgreSQL 16.15
 
 La ubicación solicitada es aula A0301 y el código esperado es `PC-002`. V16 asigna el código disponible a partir del catálogo actual; no reserva un número solicitado manualmente. Confirma en el resultado de la instalación que el QR sea `PC-002`. Si el servidor devuelve otro código, detén la prueba y revisa el catálogo.
 
-A la fecha de este documento, los cambios V16/V17 están solo en la rama local `feature/monitor-alta-equipos`; el backend publicado estable documentado es `v0.2.0`. No uses todavía la instancia publicada para crear `PC-002`: primero integra V16/V17 y despliega el backend por el procedimiento de [`deploy/publicacion/README.md`](../../deploy/publicacion/README.md), espera su comprobación de salud y confirma que la instancia contiene la migración V17. No cambies datos productivos directamente para forzar la numeración.
+V16 y V17 se integraron en `main` mediante la PR #35 y se desplegaron con `v0.2.2`. El hotfix posterior `v0.2.21` también se publicó; consulta la [evidencia de publicación](../../deploy/publicacion/README.md#entorno-y-estado-publicado). Esto no acredita la instalación ni el enrolamiento de la laptop. Antes de una prueba autorizada, comprueba la salud del backend y la disponibilidad del QR en el catálogo. No cambies datos productivos directamente para forzar la numeración.
 
 La guía de empaquetado, instalación del MSI, CLI y actualizaciones del agente está en `Proyecto/trazalab-monitor/docs/operacion-windows.md`, dentro del repositorio hermano.

@@ -1,5 +1,7 @@
 # Trazabilidad de pruebas de TrazaLab
 
+La ejecución local del 01/12/2026 con `./mvnw.cmd test` terminó con **109 pruebas, 0 fallos, 0 errores y 0 omitidas**. La CI y la publicación de [v0.2.21](https://github.com/arell-dev/TrazaLab/actions/runs/46626517723) también finalizaron correctamente. Esto no acredita un piloto real ni una revisión visual de la pantalla de Monitor.
+
 ## Referencia del curso
 
 La guía se elaboró revisando `Ejemplo docente/S13/TestLab_Semana13_COMPLETO/TestLab.Semana13/README.md` y sus carpetas `REFERENCE` y `START`. Los materiales originales del docente se mantienen sin cambios.
@@ -18,9 +20,7 @@ Desde la raíz de `trazalab`, con Docker Desktop activo:
 
 La suite de integración está organizada por flujo en `EquipoIntegracionTest`, `IncidenciaIntegracionTest`, `MantenimientoIntegracionTest`, `ReporteIntegracionTest`, `UsuarioIntegracionTest` y `SistemaIntegracionTest`. Estas clases comparten `BaseIntegracion`, que configura PostgreSQL 16 desechable con Testcontainers, Flyway, validación del mapeo de Hibernate y MockMvc. Las pruebas de concurrencia tienen clases propias y `ApiExceptionHandlerTest` verifica los estados y cuerpos `ProblemDetail`.
 
-El 19/11/2026, `./mvnw.cmd clean verify` terminó con **64 pruebas aprobadas, 0 fallos, 0 errores y 0 omitidas**. De ellas, 50 corresponden a las seis clases de integración por flujo; las otras 14 abarcan las pruebas de excepciones, health, disponibilidad y concurrencia. Se cotejaron los 48 casos de integración existentes en el punto de partida con los casos divididos y se conservaron sin duplicados. Los resultados están en `target/surefire-reports` y corresponden al estado local probado.
-
-Antes de dividirse por flujo, la clase `RegistroIncidenciaJpaTest` reunía los casos de integración. En esa estructura, la ejecución histórica del 07/11/2026 terminó con **25 pruebas aprobadas**; la del 17/11/2026, con **41 pruebas aprobadas**; y la suite de la PR #21, con **50 pruebas aprobadas** el 18/11/2026. Después se restauró V7 al SQL ya aplicado para conservar su checksum; la verificación posterior terminó con **49 pruebas aprobadas, 0 fallidas, 0 errores y 0 omitidas**. El 19/11/2026 se registraron **64 pruebas aprobadas** en la estructura anterior a la división. Los resultados históricos corresponden a esas versiones y se conservan como evidencia de sus ejecuciones.
+Como antecedente, el 19/11/2026 `./mvnw.cmd clean verify` registró 64 pruebas aprobadas, incluidas 50 de integración por flujo. Las ejecuciones anteriores y su contexto se conservan en la [matriz de trazabilidad](../Matriz%20Trazabilidad.md). Los informes de `target/surefire-reports` corresponden a la última ejecución local y pueden sobrescribirse.
 
 La prueba V5→V7 verifica que `PC-001` ubicado en `LAB-01` pase a `A0301` y que otro equipo en `LAB-01` permanezca allí. En la base local, Flyway validó el esquema en v7 sin ejecutar migraciones y la aplicación arrancó con `/api/health` respondiendo correctamente. Las pruebas usan PostgreSQL temporal y no acreditan un piloto real.
 
@@ -80,7 +80,7 @@ El 01/12/2026 se añadió V16 para asignar `PC-nnn` en una secuencia global bloq
 
 En la continuación del 01/12/2026, V17 añadió la autorización de alta por aula y un solo uso. La pantalla de Seguridad reutiliza el modal de ubicación Torre → Piso → Aula; la serie, fabricante y modelo se detectan con WMI y se confirman en consola. `MonitorIntegracionTest` pasó 6 casos, incluida la vista con sesión real y la emisión HTTP con CSRF y verificación reciente. La última ejecución de `mvn verify` aplicó V1–V17 y aprobó 109 pruebas, sin fallos ni errores. Las 7 pruebas Rust, formato, Clippy, build release y CLI `0.0.2` también pasaron; JavaScript, Postman JSON, sintaxis de PowerShell y `git diff --check` quedaron validados. WiX 5.0.2 generó un MSI x64 de 778 240 bytes, todavía sin firma. No se instaló ni actualizó ese MSI, no se probó WMI en una PC de laboratorio y no se hizo revisión visual en navegador. Durante el cierre de un contenedor de pruebas, una tarea `@Scheduled` registró un error de conexión al limpiar códigos; no produjo fallos en la suite y queda pendiente aislar el cierre de tareas en pruebas.
 
-La prueba real solicitada corresponde a una laptop que debe quedar en el aula A0301 y obtener el QR `PC-002`. La laptop todavía no se enroló. V16/V17 y la ruta de alta están únicamente en la rama local `feature/monitor-alta-equipos`; la instancia HTTPS publicada sigue en la versión estable documentada `v0.2.0`. Antes de probar con ella, integra y despliega las migraciones nuevas, comprueba la salud del backend y confirma que `PC-002` esté disponible. El QR se reserva en el servidor; no se debe forzar si el catálogo devuelve otro.
+La prueba real prevista comprende una laptop en el aula A0301. No se ha confirmado en esta sesión su enrolamiento ni el QR asignado. Las migraciones V16 y V17 están integradas; la publicación v0.2.21 verificó el despliegue y los endpoints. Antes del ensayo, comprueba el estado del backend y usa el QR reservado por el servidor, sin asumir que será `PC-002`.
 
 La construcción, instalación, vinculación, actualización manual y estado pendiente de firma del MSI están descritos en `Proyecto/trazalab-monitor/docs/operacion-windows.md`. La guía específica de la integración del backend está en [Monitor Windows](../arquitectura/Monitor-Windows.md).
 

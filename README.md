@@ -4,10 +4,10 @@
 
 - Barrutia Ojeda Mauricio
 - Guevara Guerrero Ashley
-- Jimenez Chinchay Mateo Sebastian
+- Jiménez Chinchay Mateo Sebastián
 - Mendoza Sacsa Zamira Luana
 
-TrazaLab registra la trazabilidad técnica de computadoras de laboratorio. La aplicación web permite consultar y registrar incidencias en PostgreSQL y generar reportes de fallas recurrentes.
+TrazaLab registra la trazabilidad técnica de computadoras de laboratorio. La aplicación web centraliza incidencias, diagnósticos, mantenimientos y reportes; el monitoreo complementa ese historial.
 
 ## Capacidades disponibles
 
@@ -21,6 +21,7 @@ TrazaLab registra la trazabilidad técnica de computadoras de laboratorio. La ap
 | Reportes | Consulta actividad, causas, fallas y seguimiento correctivo y preventivo. Actualiza el informe al cambiar el periodo, el QR o la categoría general. Una recurrencia requiere dos o más fallas confirmadas del mismo tipo en el equipo. |
 | Acceso | Usa contraseña y permite registrar WebAuthn para verificar accesos desde navegadores nuevos. Las sesiones web se guardan en PostgreSQL y se pueden revocar. |
 | API de consulta | Búsqueda, verificación e historial de computadoras y consulta de equipo para mantenimiento mediante JWT de cinco minutos. |
+| Monitor | Vincula o autoriza PCs desde Ajustes y recibe observaciones del agente por una API dedicada. La vista de monitoreo presenta información y conectividad de los equipos. |
 | Logging de aplicación | Escribe eventos de operación mediante SLF4J y Logback. |
 
 El mantenimiento vinculado cierra la incidencia y conserva el estado operativo del equipo. El correctivo requiere una falla confirmada de ese equipo. El personal técnico puede archivar las incidencias cerradas con un motivo. Los registros archivados siguen disponibles en el historial y en la ficha técnica.
@@ -33,7 +34,7 @@ La persona inicia sesión con su contraseña y configura su llave FIDO2 o passke
 
 ## Arquitectura
 
-El código Java se organiza por capacidades en `usuarios`, `trazabilidad` y `reportes`. Cada módulo reúne sus controladores, servicios, modelos y repositorios en paquetes separados. `app` contiene el arranque y los extremos generales. `exception` centraliza los errores de la API.
+El código Java se organiza por capacidades en `usuarios`, `trazabilidad`, `reportes` y `monitor`. Cada módulo reúne sus controladores, servicios, modelos y repositorios según sus responsabilidades. `app` contiene el arranque y los extremos generales; `exception` centraliza los errores de la API.
 
 Las vistas Thymeleaf permanecen en `templates` y los recursos de interfaz en `static`. Los exportadores CSV, Excel y PDF pertenecen a `reportes/export`.
 
@@ -94,7 +95,13 @@ Flyway aplica las migraciones bajo `src/main/resources/db/migration`. Hibernate 
 
 ## API de consulta
 
-Envía `Authorization: Bearer <token>` a las rutas de `GET` bajo `/api/v1`. Las solicitudes de las pantallas usan sus rutas del mismo origen y la cookie de sesión. Consulta los [permisos y parámetros de la API](docs/Seguridad%20y%20Limites.md#api-de-consulta) y las [colecciones Postman](docs/testing/README.md#autenticación-y-api-v1).
+Envía `Authorization: Bearer <token>` a las rutas de consulta de computadoras bajo `/api/v1`. Las solicitudes de las pantallas usan sus rutas del mismo origen y la cookie de sesión; el monitor emplea credenciales propias. Consulta los [permisos y parámetros de la API](docs/Seguridad%20y%20Limites.md#api-de-consulta) y las [colecciones Postman](docs/testing/README.md#autenticación-y-api-v1).
+
+## Monitor de Windows
+
+La integración del backend expone rutas bajo `/api/v1/monitor` para instalación, sesión y recepción de señales y eventos. En Ajustes se generan códigos distintos, de un solo uso: el código de consola vence en 60 minutos y el de instalación o alta en 15 minutos. La autorización de alta indica el aula de destino; la vinculación de un equipo existente utiliza su código QR.
+
+La ausencia de comunicación no demuestra que una PC esté apagada ni cambia por sí sola su estado operativo. La integración y sus límites se describen en [Monitor Windows](docs/arquitectura/Monitor-Windows.md); el agente es un proyecto independiente. La validación integral en un laboratorio piloto permanece pendiente.
 
 ## Exportación
 
@@ -131,7 +138,7 @@ Ejecuta la suite con Docker disponible:
 .\mvnw.cmd --batch-mode clean verify
 ```
 
-La línea base técnica con Flyway V11 registró 92 pruebas aprobadas en PostgreSQL temporal antes de la refactorización de seguridad. La matriz con casos, requisitos y resultados está en [Trazabilidad de pruebas](docs/testing/README.md). Maven deja los resultados en `target/surefire-reports`.
+El 1 de diciembre de 2026, `mvnw.cmd test` ejecutó 109 pruebas sin fallos en el hotfix integrado mediante la PR #36, con PostgreSQL temporal. Este resultado no sustituye la validación del piloto. La matriz con casos, requisitos y resultados está en [Trazabilidad de pruebas](docs/testing/README.md). Maven deja los resultados en `target/surefire-reports`.
 
 ## Alcance y documentación
 

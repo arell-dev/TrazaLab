@@ -1,27 +1,27 @@
 # Documentación de TrazaLab
 
-La documentación de esta carpeta describe la aplicación, su arquitectura, pruebas y trazabilidad. La infraestructura de AWS y sus procedimientos operativos están en [`../deploy/README.md`](../deploy/README.md).
+Consulta estas guías junto con el código y las migraciones de la versión revisada. Los resultados fechados describen una ejecución concreta y no sustituyen una nueva verificación.
 
-## Guías vigentes
+| Necesidad | Documento |
+|---|---|
+| Arquitectura, módulos y flujos | [Arquitectura](arquitectura/Arquitectura.md) |
+| Integración del monitor Windows | [Monitor Windows](arquitectura/Monitor-Windows.md) |
+| Requisitos y evidencia | [Matriz de trazabilidad](Matriz%20Trazabilidad.md) |
+| Pruebas y colecciones Postman | [Pruebas](testing/README.md) |
+| Acceso, seguridad y límites | [Seguridad y límites](Seguridad%20y%20Limites.md) |
+| Dependencias y fuentes | [Versiones y fuentes](Versiones%20y%20Fuente.md) |
+| Base de datos local y migraciones | [Base de datos](../database/README.md) |
+| Infraestructura e incidentes | [Despliegue](../deploy/README.md), [publicación](../deploy/publicacion/README.md) e [integración AWS](integracion-aws/README.md) |
 
-- [Arquitectura](arquitectura/Arquitectura.md): módulos, capas, persistencia y flujos implementados.
-- [Matriz de trazabilidad](Matriz%20Trazabilidad.md): relación entre requisitos, código, datos y pruebas.
-- [Pruebas](testing/README.md): estrategia, casos ejecutados y pendientes.
-- [Seguridad y límites](Seguridad%20y%20Limites.md): autenticación, roles, CSRF y límites del modo demo.
-- [Versiones y fuentes](Versiones%20y%20Fuente.md): dependencias, herramientas y referencias.
-- [Base de datos](../database/README.md): Compose local, migraciones y volúmenes existentes.
-- [Diagrama de arquitectura](arquitectura/Diagrama%20Arquitectura%20y%20Trazabilidad.drawio): flujo editable y límites del agente propuesto.
+El [diagrama editable](arquitectura/Diagrama%20Arquitectura%20y%20Trazabilidad.drawio) es una referencia histórica: contrástalo con la arquitectura y el monitor actuales antes de utilizarlo.
 
-## Historial de cambios y correcciones
+## Evidencia y antecedentes
 
-- [Historial de arquitectura y herramientas](Historial%20Arquitectura%20y%20Herramientas.md): migración a Spring MVC, estructura REST, diagnóstico de arranque y herramientas.
-- [Historial de flujos y rendimiento](Historial%20Flujos%20y%20Rendimiento.md): historial paginado, mantenimientos, reportes, diseño adaptable y mediciones locales.
+| Estado | Significado |
+|---|---|
+| Implementado | Existe código para el comportamiento indicado. |
+| Probado | Un caso se ejecutó y se registró su resultado para una versión concreta. |
+| Diseñado | Existe una propuesta que no acredita código funcional. |
+| Pendiente | Falta trabajo o verificación para cerrar el punto. |
 
-## Estados de evidencia
-
-- **Implementado:** existe código integrado en la rama publicada.
-- **Probado:** hay un caso ejecutado y un resultado guardado en el informe de pruebas.
-- **Diseñado:** el requisito tiene propuesta, pero todavía no código ejecutable.
-- **Pendiente:** falta trabajo para cerrar el requisito.
-
-Las pruebas de integración usan Testcontainers. Sus resultados no acreditan el uso piloto ni la validez de datos de un laboratorio real.
+Las pruebas con Testcontainers no acreditan un piloto ni datos reales de laboratorio. Los historiales de [arquitectura y herramientas](Historial%20Arquitectura%20y%20Herramientas.md) y [flujos y rendimiento](Historial%20Flujos%20y%20Rendimiento.md) conservan observaciones de sus fechas; no representan necesariamente el estado actual.

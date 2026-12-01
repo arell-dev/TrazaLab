@@ -26,7 +26,7 @@ El alta de cuentas y los cambios de contraseña, estado o rol se realizan en Pos
 
 ## API de consulta
 
-`POST /usuarios/seguridad/tokens` devuelve el JWT en `token`, el esquema `Bearer` en `tipo` y `300` segundos en `expiraEn`. Envía el token en `Authorization: Bearer <token>`. Para continuar después de su vencimiento, emite otro desde Seguridad con WebAuthn reciente. La API recibe solo consultas. Las operaciones de trazabilidad se realizan con la sesión web.
+`POST /usuarios/seguridad/tokens` devuelve el JWT en `token`, el esquema `Bearer` en `tipo` y `300` segundos en `expiraEn`. Envía el token en `Authorization: Bearer <token>`. Para continuar después de su vencimiento, emite otro desde Seguridad con WebAuthn reciente. Las rutas de esta sección son de consulta; las operaciones técnicas de trazabilidad se realizan con la sesión web. La API del monitor tiene credenciales y operaciones propias.
 
 En el perfil local, si no se configura `trazalab.security.jwt.private-key`, TrazaLab genera una clave RSA de 3072 bits solo en memoria para permitir probar la emisión. Los tokens emitidos dejan de verificarse al reiniciar la aplicación. Los perfiles distintos de `local` requieren una clave privada configurada; producción falla al iniciar si falta. No uses la clave temporal local para integrar clientes persistentes.
 
@@ -38,6 +38,10 @@ En el perfil local, si no se configura `trazalab.security.jwt.private-key`, Traz
 | `GET /api/v1/mantenimientos/equipo` | `codigoQr`, `fallaId` opcional, `incidenciaId` opcional | Administrador, Técnico de Soporte, Técnico de Laboratorio |
 
 El token se firma con RS256. El servidor comprueba `alg`, `kid`, `typ` (`at+jwt`), emisor, audiencia `trazalab-api`, vigencia y vínculo del usuario con la sesión activa. `sid` identifica el registro interno de esa sesión. Los permisos se consultan en PostgreSQL al procesar la solicitud. El servidor devuelve `401` cuando falta un Bearer válido y `403` cuando la cuenta identificada carece del permiso. [Spring Security Resource Server](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html) · [RFC 8725](https://www.rfc-editor.org/rfc/rfc8725.html)
+
+## Identidad del monitor
+
+Un Administrador con verificación reciente emite desde Seguridad un código de instalación de un solo uso, con vigencia de 15 minutos, para un equipo existente o para autorizar un alta en un aula. La identidad creada en el enrolamiento se usa para las señales y eventos del agente. La sesión de consola utiliza un código distinto, de un solo uso y vigencia de 60 minutos. La revocación de una instalación invalida su identidad. Los códigos y credenciales no deben guardarse en registros ni capturas. El flujo y sus límites se describen en [Monitor Windows](arquitectura/Monitor-Windows.md).
 
 ### Rotación de firma JWT
 
@@ -64,7 +68,7 @@ Si se compromete una clave, suspende el tráfico autenticado hasta retirar toda 
 - La cámara para escanear QR requiere permisos y un contexto seguro. La validación en dispositivos físicos está pendiente.
 - El historial breve devuelve los datos básicos del equipo y hasta cinco incidencias recientes con descripción, fecha y estado.
 - El entorno de desarrollo en `localhost` es para pruebas locales. La operación remota usa el despliegue HTTPS.
-- El piloto debe validar el flujo completo con personal y equipos de laboratorio. El intercambio seguro con la aplicación recolectora requiere su propio contrato.
+- El piloto debe validar el flujo completo con personal y equipos de laboratorio, incluidos el enrolamiento, la reconexión y la recuperación de la cola del monitor. La integración implementada y las pruebas registradas no acreditan ese piloto.
 
 ## Próximas medidas
 
