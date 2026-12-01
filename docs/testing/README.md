@@ -2,6 +2,14 @@
 
 La ejecución local del 01/12/2026 con `./mvnw.cmd test` terminó con **109 pruebas, 0 fallos, 0 errores y 0 omitidas**. La CI y la publicación de [v0.2.21](https://github.com/arell-dev/TrazaLab/actions/runs/46626517723) también finalizaron correctamente. Esto no acredita un piloto real ni una revisión visual de la pantalla de Monitor.
 
+| Consulta | Dónde encontrarla |
+|---|---|
+| Ejecutar pruebas locales | [Ejecución](#ejecución) |
+| Requisitos y casos cubiertos | [Matriz de ejecución](#matriz-de-ejecución) |
+| Integración del agente y ensayo pendiente | [Monitor Windows](#monitor-windows) |
+| Restricciones y comprobaciones anteriores | [Límites conocidos](#límites-conocidos) |
+| Autenticación y colecciones | [Autenticación y API v1](#autenticación-y-api-v1) |
+
 ## Referencia del curso
 
 La guía se elaboró revisando `Ejemplo docente/S13/TestLab_Semana13_COMPLETO/TestLab.Semana13/README.md` y sus carpetas `REFERENCE` y `START`. Los materiales originales del docente se mantienen sin cambios.
