@@ -44,7 +44,14 @@ Resources:
                   - ec2:DescribeVolumes
                   - ec2:DescribeSnapshots
                   - ec2:DescribeTags
+                  - tag:GetResources
                 Resource: '*'
+              - Sid: AdministrarPuntosEnLaBoveda
+                Effect: Allow
+                Action:
+                  - backup:DescribeBackupVault
+                  - backup:CopyIntoBackupVault
+                Resource: !Sub 'arn:${AWS::Partition}:backup:${AWS::Region}:${AWS::AccountId}:backup-vault:${Boveda}'
               - Sid: CrearSnapshotDelVolumen
                 Effect: Allow
                 Action: ec2:CreateSnapshot
