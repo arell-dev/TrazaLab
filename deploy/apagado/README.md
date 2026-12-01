@@ -34,7 +34,7 @@ No se clasifica el tráfico automatizado con una sesión válida. Por tanto, una
 
 ## Coordinación y parada
 
-La tabla `trazalab-operacion` conserva un único elemento, adquirido mediante escritura condicional. No usa vencimiento automático: un resultado incierto debe bloquear las demás operaciones hasta que una persona reconcilie el estado. La definición local de CloudFormation está en `../arranque/cloudformation/infraestructura.yaml`; allí se declaran la tabla y la regla de EventBridge. No se han creado esos recursos en AWS. Revisa el [precio de DynamoDB](https://aws.amazon.com/dynamodb/pricing/) antes de desplegar la tabla.
+La tabla `trazalab-operacion` conserva un único elemento, adquirido mediante escritura condicional. No usa vencimiento automático: un resultado incierto debe bloquear las demás operaciones hasta que una persona reconcilie el estado. La tabla y la regla de EventBridge están desplegadas en el entorno académico; su definición está en `../arranque/cloudformation/infraestructura.yaml`. Para un entorno nuevo, revisa la configuración y el [precio de DynamoDB](https://aws.amazon.com/dynamodb/pricing/) antes de desplegar.
 
 | Actor | Permiso y liberación |
 |---|---|
@@ -51,7 +51,7 @@ Al volver a iniciar EC2, las réplicas de Kubernetes continúan en cero si se de
 
 El archivo `/etc/trazalab/apagado.conf` debe ser propiedad de root y tener modo `0600`. El administrador debe configurar la instancia, la región y la tabla, y preparar el rol de EC2 con los permisos del módulo después de revisar la política. La plantilla de CloudFormation y ambas políticas IAM requieren revisión antes de desplegar.
 
-`sudo ./instalar-apagado.sh` instala el worker y las unidades de systemd. No ejecuta `systemctl enable` ni inicia los temporizadores. Para una futura activación, primero se deben revisar y desplegar la tabla, la regla y los permisos efectivos; después habilitar solo `trazalab-recuperar-arranque.timer` y verificar un ciclo de inicio y restauración de PostgreSQL. Habilitar `trazalab-apagado.timer` únicamente tras confirmar esa recuperación, el montaje y retención del EBS, el respaldo/restauración y la coordinación con publicación. Esos pasos permanecen pendientes; no se ejecutaron en esta implementación local.
+`sudo ./instalar-apagado.sh` instala el worker y las unidades de systemd. No ejecuta `systemctl enable` ni inicia los temporizadores. En un entorno nuevo, primero revisa y despliega la tabla, la regla y los permisos efectivos; después habilita solo `trazalab-recuperar-arranque.timer` y verifica un ciclo de inicio y restauración de PostgreSQL. Habilita `trazalab-apagado.timer` únicamente tras confirmar esa recuperación, el montaje y retención del EBS, el respaldo/restauración y la coordinación con publicación. Estos pasos deben verificarse en cada entorno; el ensayo del 23/11/2026 corresponde a la instancia académica.
 
 ## Comprobaciones locales
 

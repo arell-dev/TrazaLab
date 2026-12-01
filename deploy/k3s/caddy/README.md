@@ -1,6 +1,6 @@
 # Caddy para TrazaLab
 
-Estos manifiestos son una base pendiente de configurar y se entregan con cero réplicas. Antes de iniciarlos:
+Los manifiestos del repositorio son una base para configurar en otro entorno y se entregan con cero réplicas. El entorno académico ya usa Caddy; no apliques esta base sin adaptarla y revisar la configuración desplegada. Antes de iniciarlos en un entorno nuevo:
 
 - Sustituir `origen.invalid` por el dominio real del origen que apunta a la IP elástica. Verificar la disponibilidad del digest fijado de Caddy antes de iniciar y al actualizarlo.
 - Comprobar que el volumen EBS previsto esté montado por UUID antes de iniciar K3s. Crear `/var/lib/trazalab-data/caddy` en ese volumen con propietario 10001:10001 y permisos restrictivos; verificar la política SELinux aplicable. La etiqueta del nodo y `hostPath: Directory` no demuestran que el EBS esté montado.
