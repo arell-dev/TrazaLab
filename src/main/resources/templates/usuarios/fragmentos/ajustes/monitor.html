@@ -78,7 +78,7 @@
             </div>
           </header>
 
-          <form class="ajustes-formulario" data-formulario-monitor>
+          <form class="ajustes-formulario ajustes-monitor__formulario" data-formulario-monitor>
             <div>
               <span class="form-label" id="etiqueta-equipo-monitor">Código QR del equipo</span>
               <div class="reportes-filtros__busqueda reportes-equipo__control ajustes-selector-equipo">
@@ -105,7 +105,7 @@
             <button class="btn btn-primary" type="submit" data-accion="generar-instalacion">Generar código</button>
           </form>
 
-          <form class="ajustes-formulario mt-4" data-formulario-alta-monitor>
+          <form class="ajustes-formulario ajustes-monitor__formulario ajustes-monitor__seccion" data-formulario-alta-monitor>
             <h3 class="h5 mb-0">Autorizar una PC nueva</h3>
             <p class="small text-body-secondary mb-0">La PC obtiene serie, marca y modelo durante la instalación. El código autoriza una PC y vence en 15 minutos.</p>
             <div>
@@ -128,9 +128,7 @@
               </div>
               <input id="ubicacion-alta-monitor" name="ubicacionId" type="hidden" data-ubicacion-alta-id>
             </div>
-            <div>
-              <button class="btn btn-outline-primary" type="submit">Autorizar instalación</button>
-            </div>
+            <button class="btn btn-primary" type="submit">Autorizar instalación</button>
           </form>
 
           <div class="seguridad-codigo mt-4" data-codigo-instalacion hidden>

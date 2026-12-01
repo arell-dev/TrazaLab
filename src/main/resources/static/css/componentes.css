@@ -747,6 +747,26 @@ body {
   font: inherit;
 }
 
+.ajustes-monitor__formulario .form-label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.ajustes-monitor__formulario .reportes-equipo__abrir {
+  min-height: 3rem;
+}
+
+.ajustes-monitor__formulario .reportes-equipo__abrir--seleccionado {
+  min-height: 3.75rem;
+  border-color: var(--trazalab-border);
+}
+
+.ajustes-monitor__seccion {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--trazalab-border);
+}
+
 .ajustes-accion-peligrosa {
   display: grid;
   justify-items: start;
