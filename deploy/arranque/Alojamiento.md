@@ -27,6 +27,16 @@ El panel puede mostrar los estados que reciba de la API. No demuestra por sí so
 
 El cifrado y versionado del bucket no sustituyen una política de limpieza de versiones antiguas. Antes de eliminar una pila o bucket retenido, revisar sus objetos, los registros, las dependencias de Cognito/CORS y los costos.
 
+## Próximo respaldo del volumen
+
+**Estado: implementación local; el plan de AWS Backup y la actualización del panel todavía no se han publicado ni verificado en AWS.** La plantilla propuesta y el procedimiento de respaldo se describen en la [guía de respaldo](../respaldo/README.md).
+
+El diseño añade al panel una fecha y una cuenta regresiva para el próximo respaldo programado del volumen EBS de PostgreSQL. La ruta autenticada `GET /historial`, reservada al grupo `operadores`, consulta AWS Backup mediante `GetBackupPlan` y su vista de próximas ejecuciones para la regla `respaldo-diario-ebs`; no consulta el backend de TrazaLab para obtener ese horario. La fecha se muestra en hora de Lima y el cálculo visual usa la hora recibida de AWS. Si no se puede consultar el plan o no hay una próxima ejecución disponible, el panel muestra el estado como no disponible.
+
+Para habilitarlo, primero crea y comprueba el plan de respaldo del volumen autorizado conforme a su guía. Luego configura el identificador devuelto por la pila en el parámetro `RespaldoPlanId` de la pila de control, actualiza su Lambda y publica los recursos estáticos del panel. Comprueba con una sesión autorizada que la fecha coincide con AWS Backup y que se muestra la indisponibilidad cuando corresponda. La aplicación y EC2 pueden estar detenidas durante la consulta al plan.
+
+La cuenta regresiva muestra una **ejecución prevista**, no confirma que haya empezado ni que una copia sea recuperable. Verifica el trabajo y su resultado en AWS Backup; la ventana de inicio puede retrasarlo respecto a la hora prevista. La captura EBS es independiente del `pg_dump` y restauración verificada antes del despliegue, y no sustituye una prueba de recuperación de PostgreSQL.
+
 ## Apagado seguro
 
 La consola muestra el tiempo restante hasta el umbral de 30 minutos de inactividad. Sincroniza mediante `GET /temporizador`, protegido por Cognito y el grupo de operadores, que lee `GET /api/temporizador` en el backend. La ruta de backend expone solo el reloj y el estado agregado de actividad, sin consultar PostgreSQL ni renovar el plazo. La consulta del panel tampoco agrega eventos al historial. La consola sincroniza cada minuto y cada diez segundos mientras hay solicitudes activas. Si el reloj deja de responder, muestra `--:--` hasta obtener una lectura válida. El worker revisa el apagado cada cinco minutos. Llegar a `00:00` indica que se alcanzó el umbral.

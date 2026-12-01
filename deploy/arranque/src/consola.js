@@ -2,6 +2,7 @@ const mensaje = document.querySelector('#mensaje');
 const indicador = document.querySelector('#indicador');
 const estadoEc2 = document.querySelector('#estado-ec2');
 const despliegue = document.querySelector('#despliegue');
+const respaldo = document.querySelector('#respaldo');
 const consultaSalud = document.querySelector('#consulta-salud');
 const detalleConsulta = document.querySelector('#detalle-consulta');
 const temporizador = document.querySelector('#temporizador');
@@ -16,6 +17,74 @@ const formatoFecha = new Intl.DateTimeFormat('es-PE', {
 });
 
 let despliegueVisible;
+let intervaloRespaldo;
+let versionRespaldo = 0;
+const obtenerTemporal = globalThis.Temporal
+  ? Promise.resolve(globalThis.Temporal)
+  : import('temporal-polyfill').then(modulo => modulo.Temporal);
+
+export async function mostrarRespaldo(datos) {
+  clearInterval(intervaloRespaldo);
+  const version = ++versionRespaldo;
+  respaldo.hidden = false;
+  const titulo = document.createElement('h2');
+  titulo.textContent = 'Próximo respaldo del volumen';
+  const detalle = document.createElement('p');
+  detalle.className = 'nota';
+  let temporal;
+  let destino;
+  try {
+    temporal = await obtenerTemporal;
+    destino = temporal.Instant.from(datos?.proximaEjecucion).toZonedDateTimeISO('America/Lima');
+  } catch {
+    if (version !== versionRespaldo) {
+      return;
+    }
+    detalle.textContent = 'Programación no disponible en AWS.';
+    respaldo.replaceChildren(titulo, detalle);
+    return;
+  }
+
+  if (version !== versionRespaldo) {
+    return;
+  }
+  if (temporal.ZonedDateTime.compare(destino, temporal.Now.zonedDateTimeISO('America/Lima')) <= 0) {
+    detalle.textContent = 'Programación no disponible en AWS.';
+    respaldo.replaceChildren(titulo, detalle);
+    return;
+  }
+
+  const cuenta = document.createElement('p');
+  const instante = document.createElement('time');
+  instante.dateTime = destino.toInstant().toString();
+  instante.textContent = `${formatoFecha.format(destino.epochMilliseconds)} (Lima)`;
+  detalle.textContent = 'Hora programada por AWS Backup; no confirma que la copia haya terminado.';
+  respaldo.replaceChildren(titulo, instante, cuenta, detalle);
+
+  function pintarCuenta() {
+    const ahora = temporal.Now.zonedDateTimeISO('America/Lima');
+    if (temporal.ZonedDateTime.compare(destino, ahora) <= 0) {
+      cuenta.textContent = 'Hora programada alcanzada; esperando la próxima consulta a AWS.';
+      clearInterval(intervaloRespaldo);
+      return;
+    }
+    const restante = ahora.until(destino, { largestUnit: 'hour', smallestUnit: 'second', roundingMode: 'ceil' });
+    const duracion = typeof Intl.DurationFormat === 'function'
+      ? new Intl.DurationFormat('es-PE', { style: 'short' }).format(restante)
+      : `${restante.hours} h ${restante.minutes} min ${restante.seconds} s`;
+    cuenta.textContent = `Faltan ${duracion}`;
+  }
+
+  pintarCuenta();
+  intervaloRespaldo = setInterval(pintarCuenta, 1000);
+}
+
+export function ocultarRespaldo() {
+  versionRespaldo += 1;
+  clearInterval(intervaloRespaldo);
+  respaldo.hidden = true;
+  respaldo.replaceChildren();
+}
 
 function crearCampo(nombre, valor) {
   const campo = document.createElement('div');

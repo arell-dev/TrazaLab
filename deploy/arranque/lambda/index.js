@@ -3,6 +3,8 @@ import { CognitoIdentityProviderClient, AdminGetUserCommand, AdminListGroupsForU
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand } from '@aws-sdk/lib-dynamodb';
 import { CloudWatchLogsClient } from '@aws-sdk/client-cloudwatch-logs';
+import { BackupClient } from '@aws-sdk/client-backup';
+import { consultarProximoRespaldo } from './respaldo.js';
 import { crearControlador } from './controlador.js';
 import { crearCoordinador } from './coordinador.js';
 import { crearHistorial } from './historial.js';
@@ -19,6 +21,7 @@ const cuenta = process.env.CUENTA_AWS;
 const tablaCoordinador = process.env.COORDINADOR_TABLA;
 const grupoHistorial = process.env.HISTORIAL_GRUPO;
 const grupoRegistros = process.env.REGISTROS_GRUPO;
+const planRespaldo = process.env.RESPALDO_PLAN_ID;
 
 function validarConfiguracion() {
   if (grupoRegistros !== '/trazalab/panel/operaciones') {
@@ -42,6 +45,7 @@ const cognito = new CognitoIdentityProviderClient({ region });
 const dynamodb = DynamoDBDocumentClient.from(new DynamoDBClient({ region }));
 const coordinador = crearCoordinador({ cliente: dynamodb, tabla: tablaCoordinador });
 const logs = new CloudWatchLogsClient({ region });
+const backup = new BackupClient({ region });
 const historial = crearHistorial({ cliente: logs, grupo: grupoHistorial });
 const registros = crearRegistros({ cliente: logs, grupo: grupoRegistros, instancia });
 
@@ -115,6 +119,9 @@ export const handler = crearControlador({
     }
 
     return { fecha: item.fecha, version: item.version, commit: item.commit, digest: item.digest, comandoSsm: item.comandoSsm };
+  },
+  async consultarRespaldo() {
+    return consultarProximoRespaldo(backup, planRespaldo);
   },
   async consultarSalud(url) {
     return (await consultarHttps(url)).informe;

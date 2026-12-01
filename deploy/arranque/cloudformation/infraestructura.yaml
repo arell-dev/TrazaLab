@@ -27,6 +27,16 @@ Parameters:
   CodigoKey:
     Type: String
     MinLength: 1
+  RespaldoPlanId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[A-Za-z0-9-]+$'
+Conditions:
+  RespaldoConfigurado:
+    Fn::Not:
+      - Fn::Equals:
+          - Ref: RespaldoPlanId
+          - ''
 Resources:
   Usuarios:
     Type: AWS::Cognito::UserPool
@@ -151,6 +161,12 @@ Resources:
               - Effect: Allow
                 Action: ec2:DescribeInstances
                 Resource: '*'
+              - !If
+                - RespaldoConfigurado
+                - Effect: Allow
+                  Action: backup:GetBackupPlan
+                  Resource: !Sub 'arn:${AWS::Partition}:backup:${AWS::Region}:${AWS::AccountId}:backup-plan:${RespaldoPlanId}'
+                - !Ref AWS::NoValue
               - Effect: Allow
                 Action:
                   - cognito-idp:AdminGetUser
@@ -224,6 +240,7 @@ Resources:
           COORDINADOR_TABLA: !Ref Coordinador
           HISTORIAL_GRUPO: !Ref FuncionLogs
           REGISTROS_GRUPO: !Ref RegistrosOperativos
+          RESPALDO_PLAN_ID: !Ref RespaldoPlanId
   Api:
     Type: AWS::ApiGatewayV2::Api
     Metadata:
