@@ -299,7 +299,7 @@ function iniciarSeguridad(panel) {
       const cuerpo = accion.tipo === 'generar-instalacion' ? { codigoQr: accion.codigoQr } : null;
       const respuesta = await enviar(ruta, cuerpo);
       mostrarCodigo(accion.tipo, respuesta);
-      cerrarConResultado(accion.tipo === 'generar-consola' ? 'Código de consola generado.' : 'Código de instalación generado.');
+      cerrarConResultado(accion.tipo === 'generar-consola' ? 'Código de consola generado. Pégalo al ejecutar trazalab.' : 'Código para vincular la PC generado.');
       return;
     }
 
@@ -307,7 +307,7 @@ function iniciarSeguridad(panel) {
       const respuesta = await enviar('monitor/altas', { ubicacionId: accion.ubicacionId });
       mostrarCodigo('generar-instalacion', respuesta);
       panel.querySelector('[data-codigo-instalacion] [data-estado-codigo]').textContent = `Autorización emitida para ${accion.aula}.`;
-      cerrarConResultado(`Instalación autorizada para ${accion.aula}.`);
+      cerrarConResultado(`Alta de PC autorizada para ${accion.aula}. Pega el código en Vincular TrazaLab Monitor.`);
       formularioAltaMonitor.reset();
       ubicacionAlta?.limpiar();
       return;
@@ -708,8 +708,8 @@ function iniciarSeguridad(panel) {
   function textoBotonConfirmacion(accion) {
     const textos = {
       'emitir-token': 'Generar token',
-      'generar-consola': 'Generar código',
-      'generar-instalacion': 'Generar código',
+      'generar-consola': 'Generar código de consola',
+      'generar-instalacion': 'Generar código de PC',
       'autorizar-alta-monitor': 'Autorizar instalación',
       'revocar-instalacion': 'Revocar instalación',
       'retirar-llave': 'Retirar passkey',
@@ -723,9 +723,9 @@ function iniciarSeguridad(panel) {
     const descripciones = {
       verificar: 'Confirma tu identidad con la passkey registrada en este navegador.',
       'emitir-token': 'Se generará un token que vence en cinco minutos o al cerrar sesión.',
-      'generar-consola': 'El código se puede usar una vez, vence en 60 minutos y reemplaza cualquier código de consola pendiente.',
-      'generar-instalacion': `Se generará un código para el equipo ${accion.codigoQr}. Vence en 15 minutos, reemplaza el código pendiente y al usarlo sustituye la instalación vigente.`,
-      'autorizar-alta-monitor': `Se emitirá un código de un solo uso para dar de alta una PC en ${accion.aula}. La serie, marca y modelo se leerán desde la PC durante la instalación.`,
+      'generar-consola': 'El código inicia la sesión técnica en la CLI trazalab. Se usa una vez, vence en 60 minutos y reemplaza el código de consola pendiente. No registra PCs.',
+      'generar-instalacion': `Se generará un código para vincular la PC ${accion.codigoQr}. Vence en 15 minutos, reemplaza el código pendiente y al usarlo sustituye la instalación vigente. No es para iniciar sesión en la CLI.`,
+      'autorizar-alta-monitor': `Se emitirá un código para dar de alta una PC nueva en ${accion.aula}. Pégalo en el asistente de vinculación de Windows; no lo uses en la CLI. La serie, marca y modelo se leerán desde la PC durante la instalación.`,
       'revocar-instalacion': `Se revocarán el código pendiente y la instalación del equipo ${accion.codigoQr || 'seleccionado'}.`,
       'retirar-llave': `Se retirará la passkey «${accion.etiqueta}». Esta acción requiere verificar tu identidad.`,
       'revocar-sesion': accion.actual ? 'Se cerrará la sesión de este navegador.' : 'Se cerrará la sesión del navegador seleccionado.',
