@@ -1,7 +1,9 @@
 package com.utp.trazalab.usuarios.security;
 
+import com.utp.trazalab.trazabilidad.service.DisponibilidadService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.net.URI;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
@@ -9,6 +11,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -28,7 +31,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseBody;
-
 import static com.utp.trazalab.usuarios.security.DesafiosWebAuthn.Operacion.AUTENTICACION;
 import static com.utp.trazalab.usuarios.security.DesafiosWebAuthn.Operacion.REGISTRO;
 
@@ -46,8 +48,10 @@ class SeguridadController {
     private final TokensApi tokens;
     private final CsrfTokenRepository csrf;
     private final NavegadoresConfiables navegadores;
+    private final MonitorCredenciales monitor;
+    private final DisponibilidadService disponibilidad;
 
-    SeguridadController(SesionesAutenticadas sesiones, DesafiosWebAuthn desafios, LlavesSeguridad llaves, Activaciones activaciones, TokensApi tokens, CsrfTokenRepository csrf, NavegadoresConfiables navegadores) {
+    SeguridadController(SesionesAutenticadas sesiones, DesafiosWebAuthn desafios, LlavesSeguridad llaves, Activaciones activaciones, TokensApi tokens, CsrfTokenRepository csrf, NavegadoresConfiables navegadores, MonitorCredenciales monitor, DisponibilidadService disponibilidad) {
         this.sesiones = sesiones;
         this.desafios = desafios;
         this.llaves = llaves;
@@ -55,6 +59,8 @@ class SeguridadController {
         this.tokens = tokens;
         this.csrf = csrf;
         this.navegadores = navegadores;
+        this.monitor = monitor;
+        this.disponibilidad = disponibilidad;
     }
 
     @GetMapping("/usuarios/verificar")
@@ -64,12 +70,26 @@ class SeguridadController {
     }
 
     @GetMapping("/usuarios/seguridad")
-    String seguridad(Authentication autenticacion, Model modelo) {
+    String seguridad(Authentication autenticacion, HttpServletRequest solicitud, Model modelo) {
         IdentidadSesion identidad = identidad(autenticacion);
         modelo.addAttribute("llaves", llaves.listar(identidad).stream().map(credencial -> new LlaveVisible(
                 credencial.getCredentialId().toBase64UrlString(), credencial.getLabel(), FECHA.format(credencial.getLastUsed()))).toList());
+        modelo.addAttribute("verificacionReciente", sesiones.web(identidad, navegadorId(solicitud))
+                .map(SesionesAutenticadas.Estado::reciente).orElse(false));
+        modelo.addAttribute("apiFirmaEfimeraLocal", tokens.firmaEfimeraLocal());
         modelo.addAttribute("sesiones", sesiones.listar(identidad).stream().map(sesion ->
                 new SesionVisible(sesion.id(), FECHA.format(sesion.ultimoAcceso()), sesion.navegador(), sesion.actual())).toList());
+        boolean accesoMonitor = Permiso.MANTENIMIENTO.permite(autenticacion);
+        boolean administraMonitor = Permiso.ADMINISTRAR_MONITOR.permite(autenticacion);
+        modelo.addAttribute("accesoMonitor", accesoMonitor);
+        modelo.addAttribute("administraMonitor", administraMonitor);
+        if (administraMonitor) {
+            modelo.addAllAttributes(disponibilidad.consultarOpcionesUbicacion());
+        }
+        if (accesoMonitor) {
+            modelo.addAttribute("sesionesMonitor", monitor.sesiones(identidad.usuarioId()).stream().map(sesion ->
+                    new SesionMonitorVisible(sesion.id(), sesion.codigoQr(), FECHA.format(sesion.ultimoAcceso()))).toList());
+        }
         return "usuarios/seguridad";
     }
 
@@ -131,15 +151,16 @@ class SeguridadController {
     }
 
     @PostMapping("/usuarios/seguridad/sesiones/{id}/revocar")
-    String revocar(@PathVariable UUID id, Authentication autenticacion, HttpServletRequest solicitud) {
+    @ResponseBody
+    Map<String, Boolean> revocar(@PathVariable UUID id, Authentication autenticacion, HttpServletRequest solicitud) {
         IdentidadSesion identidad = identidad(autenticacion);
         sesiones.revocar(identidad.usuarioId(), id);
         REGISTRO_SEGURIDAD.info("Revocación solicitada por usuario_id={}", identidad.usuarioId());
         if (id.equals(identidad.sesionId())) {
             solicitud.getSession(false).invalidate();
-            return "redirect:/usuarios/login?salio";
+            return Map.of("sesionActual", true);
         }
-        return "redirect:/usuarios/seguridad";
+        return Map.of("sesionActual", false);
     }
 
     @ResponseBody
@@ -148,10 +169,50 @@ class SeguridadController {
         return tokens.emitir(identidad(autenticacion), navegadorId(solicitud));
     }
 
+    @PostMapping("/usuarios/seguridad/monitor/codigo")
+    @ResponseBody
+    ResponseEntity<MonitorCredenciales.CodigoEmitido> codigoMonitor(Authentication autenticacion, HttpServletRequest solicitud) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(monitor.emitirCodigo(identidad(autenticacion), navegadorId(solicitud)));
+    }
+
+    @PostMapping("/usuarios/seguridad/monitor/instalaciones")
+    @ResponseBody
+    ResponseEntity<MonitorCredenciales.CodigoEmitido> aprovisionarMonitor(@RequestBody CodigoQr datos, Authentication autenticacion, HttpServletRequest solicitud) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(monitor.emitirAprovisionamiento(identidad(autenticacion), navegadorId(solicitud), datos.codigoQr()));
+    }
+
+    @PostMapping("/usuarios/seguridad/monitor/instalaciones/revocar")
+    @ResponseBody
+    ResponseEntity<Void> revocarInstalacionMonitor(@RequestBody CodigoQr datos, Authentication autenticacion, HttpServletRequest solicitud) {
+        monitor.revocarInstalacion(identidad(autenticacion), navegadorId(solicitud), datos.codigoQr());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/usuarios/seguridad/monitor/sesiones/{id}/revocar")
+    @ResponseBody
+    ResponseEntity<Void> revocarSesionMonitor(@PathVariable UUID id, Authentication autenticacion) {
+        monitor.revocarSesion(identidad(autenticacion).usuarioId(), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/usuarios/seguridad/monitor/codigos/{id}")
+    @ResponseBody
+    ResponseEntity<MonitorCredenciales.EstadoCodigo> estadoCodigoMonitor(@PathVariable UUID id, Authentication autenticacion, HttpServletRequest solicitud) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(monitor.estadoCodigo(id, identidad(autenticacion), navegadorId(solicitud)));
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     @ResponseBody
     ProblemDetail denegado(AccessDeniedException excepcion) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, excepcion.getMessage());
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, excepcion.getMessage());
+        if (excepcion instanceof ReautenticacionRequerida) {
+            problema.setType(URI.create("urn:trazalab:error:reautenticacion-requerida"));
+            problema.setProperty("codigo", "REAUTENTICACION_REQUERIDA");
+        }
+        return problema;
     }
 
     private void publicarFactor(SesionesAutenticadas.Estado anterior, HttpServletRequest solicitud, HttpServletResponse respuesta) {
@@ -202,9 +263,15 @@ class SeguridadController {
     record RetiroLlave(String id) {
     }
 
+    record CodigoQr(String codigoQr) {
+    }
+
     public record SesionVisible(UUID id, String ultimoAcceso, String navegador, boolean actual) {
     }
 
     public record LlaveVisible(String id, String etiqueta, String ultimoUso) {
+    }
+
+    public record SesionMonitorVisible(UUID id, String codigoQr, String ultimoAcceso) {
     }
 }

@@ -7,6 +7,7 @@ public final class ControlActividad {
     private final LongSupplier reloj;
     private long ultimaActividad;
     private int solicitudesActivas;
+    private int solicitudesPasivas;
     private boolean drenando;
 
     public ControlActividad() {
@@ -31,6 +32,21 @@ public final class ControlActividad {
     public synchronized void finalizarSolicitud() {
         finalizar();
         ultimaActividad = reloj.getAsLong();
+    }
+
+    synchronized boolean admitirSolicitudPasiva() {
+        if (drenando) {
+            return false;
+        }
+        solicitudesPasivas++;
+        return true;
+    }
+
+    synchronized void finalizarSolicitudPasiva() {
+        if (solicitudesPasivas <= 0) {
+            throw new IllegalStateException("No hay una solicitud pasiva para finalizar.");
+        }
+        solicitudesPasivas--;
     }
 
     public synchronized boolean admitirInicioSesion() {
@@ -65,7 +81,7 @@ public final class ControlActividad {
 
         long transcurrido = reloj.getAsLong() - ultimaActividad;
 
-        if (drenando || solicitudesActivas != 0 || transcurrido < 0 || transcurrido < inactividad.toNanos()) {
+        if (drenando || solicitudesActivas != 0 || solicitudesPasivas != 0 || transcurrido < 0 || transcurrido < inactividad.toNanos()) {
             return false;
         }
 

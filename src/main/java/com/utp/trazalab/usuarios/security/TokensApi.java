@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyFactory;
+import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
@@ -25,6 +26,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.core.env.Environment;
@@ -51,6 +54,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @ConditionalOnWebApplication
 public class TokensApi {
+    private static final Logger REGISTRO = LoggerFactory.getLogger(TokensApi.class);
     private static final String TIPO = "at+jwt";
     private static final String AUDIENCIA = "trazalab-api";
     private static final Duration DURACION = Duration.ofMinutes(5);
@@ -60,6 +64,7 @@ public class TokensApi {
     private final JwtDecoder verificador;
     private final String identificadorClave;
     private final String origen;
+    private final boolean firmaEfimeraLocal;
 
     TokensApi(SesionesAutenticadas sesiones, ConfiguracionAutenticacion.RelyingParty configuracion,
             @Value("${trazalab.security.jwt.private-key:}") String clavePrivada,
@@ -68,6 +73,7 @@ public class TokensApi {
         this.origen = configuracion.origen();
         KeyFactory rsa = KeyFactory.getInstance("RSA");
         RSAKey firma = null;
+        boolean usaFirmaEfimeraLocal = false;
 
         if (!clavePrivada.isBlank()) {
             try (var archivo = recursos.getResource(clavePrivada).getInputStream()) {
@@ -78,10 +84,22 @@ public class TokensApi {
             }
         } else if (entorno.matchesProfiles("production")) {
             throw new IllegalArgumentException("Configura la clave privada JWT de producción.");
+        } else if (entorno.matchesProfiles("local")) {
+            KeyPairGenerator generador = KeyPairGenerator.getInstance("RSA");
+            generador.initialize(3072);
+            var par = generador.generateKeyPair();
+            RSAPrivateCrtKey privada = (RSAPrivateCrtKey) par.getPrivate();
+            RSAPublicKey publica = (RSAPublicKey) par.getPublic();
+            firma = clavePublica(publica).privateKey(privada).build();
+            usaFirmaEfimeraLocal = true;
+            REGISTRO.warn("JWT usa una clave efímera del perfil local; los tokens dejarán de funcionar al reiniciar TrazaLab.");
+        } else {
+            throw new IllegalArgumentException("Configura la clave privada JWT para el perfil activo.");
         }
 
         this.identificadorClave = firma == null ? null : firma.getKeyID();
         this.emisor = firma == null ? null : new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(firma)));
+        this.firmaEfimeraLocal = usaFirmaEfimeraLocal;
         List<JWK> confiables = new ArrayList<>();
 
         if (firma != null) {
@@ -129,6 +147,10 @@ public class TokensApi {
 
     JwtDecoder verificador() {
         return verificador;
+    }
+
+    boolean firmaEfimeraLocal() {
+        return firmaEfimeraLocal;
     }
 
     JwtAuthenticationToken autenticar(Jwt jwt) {

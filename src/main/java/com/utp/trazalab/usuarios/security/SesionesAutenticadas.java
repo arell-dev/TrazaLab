@@ -72,6 +72,20 @@ public class SesionesAutenticadas {
         return buscar(sesionId, usuarioId, " AND s.completa");
     }
 
+    Optional<Estado> webPasiva(IdentidadSesion identidad, String navegadorId) {
+        return jdbc.query("""
+                SELECT
+                """ + CAMPOS + """
+                FROM sesion_autenticada s JOIN usuario u ON u.usuario_id = s.usuario_id JOIN rol r ON r.rol_id = u.rol_id
+                WHERE s.sesion_id = ? AND u.usuario_id = ? AND s.navegador_id = ? AND
+                """ + VIGENTE, this::estado, identidad.sesionId(), identidad.usuarioId(), navegadorId).stream().findFirst();
+    }
+
+    public boolean conservaPermiso(IdentidadSesion identidad, Permiso permiso) {
+        return api(identidad.sesionId(), identidad.usuarioId())
+                .map(estado -> permiso.permite(estado.autoridad())).orElse(false);
+    }
+
     Estado bloquear(IdentidadSesion identidad, String navegadorId) {
         CuentasSeguridad.Cuenta cuenta = cuentas.bloquear(identidad.usuarioId()).orElseThrow(SesionesAutenticadas::sinSesion);
         return jdbc.query("""
@@ -143,7 +157,7 @@ public class SesionesAutenticadas {
     record Estado(IdentidadSesion identidad, long version, String autoridad, boolean completa, boolean reciente) {
         void exigirReciente() {
             if (!completa || !reciente) {
-                throw new AccessDeniedException("Vuelve a verificar tu llave o passkey.");
+                throw new ReautenticacionRequerida();
             }
         }
     }
