@@ -1,4 +1,4 @@
-import { iniciarBusquedaFichas } from "../componentes/selector-equipo.js";
+import { iniciarSelectorEquipoModal } from "../componentes/selector-equipo-modal.js";
 
 const inicializarLectorQr = (formulario) => {
   const pagina = formulario.closest("main");
@@ -86,6 +86,14 @@ const inicializarLectorQr = (formulario) => {
 
 const formulario = document.querySelector("[data-lector-form]");
 if (formulario) {
-  iniciarBusquedaFichas(formulario);
+  iniciarSelectorEquipoModal({
+    codigoQr: formulario.querySelector("[name='codigoQr']"),
+    activador: formulario.querySelector("[data-abrir-equipo]"),
+    dialogo: document.querySelector("[data-selector-equipo-dialog]")
+  }, (equipo) => {
+    if (equipo) {
+      formulario.requestSubmit();
+    }
+  });
   inicializarLectorQr(formulario);
 }

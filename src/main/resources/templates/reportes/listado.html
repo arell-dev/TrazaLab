@@ -10,9 +10,12 @@
       <div th:replace="~{fragments/header :: header}"></div>
 
       <main class="app-content reportes-vista">
-        <header class="page-heading reportes-encabezado">
-          <div>
-            <h1>Reportes y trazabilidad</h1>
+        <header class="page-heading flujo-pagina-encabezado reportes-encabezado">
+          <div class="reportes-encabezado__identidad">
+            <span class="flujo-encabezado__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg#grafico}"></use></svg>
+            </span>
+            <h1 class="flujo-encabezado__titulo">Reportes y trazabilidad</h1>
             <p>Incidencias, fallas y trabajo técnico de los laboratorios.</p>
           </div>
 
@@ -82,58 +85,7 @@
           </div>
         </section>
 
-        <dialog class="reportes-dialogo" id="reportes-dialogo-equipo" data-reportes-equipo-dialog
-          th:attr="data-busqueda-url=@{/api/computadoras/buscar}" aria-labelledby="reportes-dialogo-equipo-titulo">
-          <div class="reportes-dialogo__contenido">
-            <header class="reportes-dialogo__cabecera">
-              <div>
-                <h2 id="reportes-dialogo-equipo-titulo">Selecciona un equipo</h2>
-                <p>Filtra por ubicación y busca el código QR de la PC.</p>
-              </div>
-              <button class="reportes-dialogo__cerrar" type="button" data-cerrar-equipo aria-label="Cerrar selección de equipo">
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
-              </button>
-            </header>
-
-            <form class="reportes-dialogo__ubicacion" data-ubicacion-selectores method="get" th:action="@{/reportes}">
-              <div>
-                <label for="edificio">Torre</label>
-                <select id="edificio" name="edificio" class="form-select">
-                  <option value="">Todas las torres</option>
-                  <option th:each="torre : ${pisosPorTorre}" th:value="${torre.key}" th:text="${torre.key}">Torre A</option>
-                </select>
-              </div>
-              <div>
-                <label for="piso">Piso</label>
-                <select id="piso" name="piso" class="form-select">
-                  <option value="">Todos los pisos</option>
-                  <th:block th:each="torre : ${pisosPorTorre}">
-                    <option th:each="numeroPiso : ${torre.value}" th:value="${numeroPiso}" th:attr="data-torre=${torre.key}" th:text="|Piso ${#numbers.formatInteger(numeroPiso, 2)}|">Piso 03</option>
-                  </th:block>
-                </select>
-              </div>
-              <div>
-                <label for="ubicacion-id">Aula</label>
-                <select id="ubicacion-id" name="ubicacionId" class="form-select">
-                  <option value="">Todas las aulas</option>
-                  <option th:each="aula : ${aulasDisponibles}" th:value="${aula.id}"
-                    th:attr="data-torre=${aula.edificio},data-piso=${aula.piso}" th:text="${aula.nombre}">A0301</option>
-                </select>
-              </div>
-            </form>
-
-            <div class="reportes-dialogo__busqueda">
-              <label for="reportes-buscar-equipo">Código de la PC</label>
-              <div class="reportes-filtros__busqueda">
-                <svg aria-hidden="true" viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg} + '#busqueda'"></use></svg>
-                <input class="form-control" id="reportes-buscar-equipo" type="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
-                  placeholder="Escribe el código QR de la PC" aria-describedby="reportes-estado-busqueda-equipo" data-entrada-equipo>
-              </div>
-              <p class="reportes-dialogo__estado" id="reportes-estado-busqueda-equipo" role="status" data-mensaje-busqueda>Escribe al menos dos caracteres para buscar.</p>
-              <ul class="reportes-dialogo__resultados" aria-label="Equipos encontrados" data-resultados-equipo hidden></ul>
-            </div>
-          </div>
-        </dialog>
+        <div th:replace="~{fragments/selector-equipo-modal :: modal('reportes-dialogo-equipo', 'reportes-dialogo-equipo-titulo', 'reportes-buscar-equipo', @{/reportes})}"></div>
 
         <p class="reportes-solo-lector" role="status" data-reportes-estado></p>
         <p class="reportes-aviso reportes-aviso--error" role="alert" data-reportes-error hidden></p>

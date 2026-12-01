@@ -10,9 +10,14 @@
     <div class="app-main">
       <div th:replace="~{fragments/header :: header}"></div>
       <main class="container-fluid app-content">
-        <div class="page-heading">
-          <h1>Disponibilidad de equipos</h1>
-        </div>
+        <header class="flujo-pagina-encabezado">
+          <div class="flujo-encabezado mb-0">
+            <span class="flujo-encabezado__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><use th:href="@{/images/iconos-tecnicos.svg#disponibilidad}"></use></svg>
+            </span>
+            <h1 class="flujo-encabezado__titulo">Disponibilidad de equipos</h1>
+          </div>
+        </header>
 
         <section class="ubicacion-selector mb-4" aria-labelledby="ubicacion-fisica-label">
           <form method="get" th:action="@{/disponibilidad}" data-ubicacion-selectores>
@@ -73,7 +78,7 @@
         <noscript th:unless="${cargaInicial}">
           <p>Usa «Aplicar ubicación» para cambiar de aula.</p>
         </noscript>
-        <div data-disponibilidad th:attr="data-url-resultados=@{/disponibilidad/resultados},aria-busy=${cargaInicial},data-carga-inicial=${cargaInicial} ? 'true' : null">
+        <div data-disponibilidad th:attr="data-url-resultados=@{/disponibilidad/resultados},data-url-flujo=@{/monitoreo/en-vivo},aria-busy=${cargaInicial},data-carga-inicial=${cargaInicial} ? 'true' : null">
           <div class="disponibilidad-carga" data-carga aria-hidden="true">
             <div class="row g-3 mb-4">
               <div class="col-6 col-xl-3" th:each="numero : ${#numbers.sequence(1, 4)}">
@@ -154,11 +159,12 @@
           </div>
         </section>
 
-        <div data-listado-equipos>
+        <div data-listado-equipos th:attr="data-pagina-resultados=${paginaEquipos.number}">
         <section aria-label="Equipos de la ubicación seleccionada">
-          <article class="equipment-row" th:each="computadora : ${paginaEquipos.content}">
+          <article class="equipment-row" th:each="computadora : ${paginaEquipos.content}" th:attr="data-monitor-equipo-id=${computadora.id}"
+            th:with="estadoEfectivo=${estadosEfectivos[computadora.id]},monitor=${estadosMonitor[computadora.id]}">
             <div class="equipment-row__identity">
-              <th:block th:switch="${computadora.estado.name()}">
+              <th:block th:switch="${estadoEfectivo.name()}">
                 <span class="equipment-row__icon material-symbols-outlined" th:case="'OPERATIVA'" aria-hidden="true">desktop_windows</span>
                 <span class="equipment-row__icon equipment-row__icon--mantenimiento material-symbols-outlined" th:case="'EN_MANTENIMIENTO'" aria-hidden="true">build</span>
                 <span class="equipment-row__icon equipment-row__icon--critico material-symbols-outlined" th:case="'FUERA_DE_SERVICIO'" aria-hidden="true">error</span>
@@ -166,13 +172,32 @@
               <div class="equipment-row__meta">
                 <div class="equipment-row__title">
                   <strong th:text="${computadora.codigoQr}">PC-001</strong>
-                  <th:block th:switch="${computadora.estado.name()}">
+                  <th:block th:switch="${estadoEfectivo.name()}">
                     <span class="status-badge status-badge--operativo" th:case="'OPERATIVA'">Operativa</span>
                     <span class="status-badge status-badge--mantenimiento" th:case="'EN_MANTENIMIENTO'">En mantenimiento</span>
                     <span class="status-badge status-badge--critico" th:case="'FUERA_DE_SERVICIO'">Fuera de servicio</span>
                   </th:block>
                 </div>
                 <p th:text="|${computadora.marca} ${computadora.modelo}|">HP EliteDesk</p>
+                <div class="small text-body-secondary mt-1" th:if="${monitor != null and monitor.instalado}" data-monitor-resumen>
+                  <span th:switch="${monitor.conectividad}">
+                    <span th:case="'EN_LINEA'">En línea</span>
+                    <span th:case="'SIN_COMUNICACION'">Sin comunicación</span>
+                    <span th:case="*">Conectividad desconocida</span>
+                  </span>
+                  <span th:switch="${monitor.energia}">
+                    <span th:case="'ENCENDIDA'"> · Encendida</span>
+                    <span th:case="'APAGADO_NOTIFICADO'"> · Apagado notificado por Windows</span>
+                    <span th:case="*"> · Energía desconocida</span>
+                  </span>
+                  <div th:attr="hidden=${monitor.ultimaComunicacion == null ? 'hidden' : null}">
+                    Última comunicación
+                    <span data-monitor-comunicacion>
+                      <time th:if="${monitor.ultimaComunicacion != null}" th:datetime="${monitor.ultimaComunicacion}"
+                        th:text="${#temporals.format(monitor.ultimaComunicacion, 'dd/MM/yyyy HH:mm:ss', 'America/Lima')}"></time>
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
             <span class="equipment-row__note small text-body-secondary">

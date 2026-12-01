@@ -13,6 +13,7 @@ import com.utp.trazalab.trazabilidad.dto.IncidenciaRegistradaDto;
 import com.utp.trazalab.trazabilidad.model.CausaIncidencia;
 import com.utp.trazalab.trazabilidad.model.EstadoIncidencia;
 import com.utp.trazalab.trazabilidad.model.ResultadoDiagnostico;
+import com.utp.trazalab.trazabilidad.service.DisponibilidadService;
 import com.utp.trazalab.trazabilidad.service.IncidenciaService;
 import jakarta.validation.Valid;
 import java.util.Locale;
@@ -35,9 +36,11 @@ public class IncidenciaController {
     private static final int TAMANO_PAGINA = 25;
 
     private final IncidenciaService servicio;
+    private final DisponibilidadService disponibilidad;
 
-    public IncidenciaController(IncidenciaService servicio) {
+    public IncidenciaController(IncidenciaService servicio, DisponibilidadService disponibilidad) {
         this.servicio = servicio;
+        this.disponibilidad = disponibilidad;
     }
 
     @GetMapping
@@ -66,6 +69,7 @@ public class IncidenciaController {
         formulario.setCodigoQr(codigoQr);
         model.addAttribute("registroIncidencia", formulario);
         agregarTiposFalla(model);
+        agregarOpcionesUbicacion(model);
         return "incidencias/nueva";
     }
 
@@ -73,6 +77,7 @@ public class IncidenciaController {
     public String registrar(@Valid @ModelAttribute("registroIncidencia") IncidenciaForm formulario, BindingResult errores, Model model, RedirectAttributes redireccion) {
         if (errores.hasErrors()) {
             agregarTiposFalla(model);
+            agregarOpcionesUbicacion(model);
             return "incidencias/nueva";
         }
 
@@ -93,6 +98,7 @@ public class IncidenciaController {
             errores.reject("incidencia.no-disponible", "No se pudo registrar el reporte con la configuración actual.");
         }
         agregarTiposFalla(model);
+        agregarOpcionesUbicacion(model);
         return "incidencias/nueva";
     }
 
@@ -228,6 +234,10 @@ public class IncidenciaController {
 
     private void agregarTiposFalla(Model model) {
         model.addAttribute("tiposFallaPorCategoria", servicio.consultarTiposFallaAgrupados());
+    }
+
+    private void agregarOpcionesUbicacion(Model model) {
+        model.addAllAttributes(disponibilidad.consultarOpcionesUbicacion());
     }
 
     private EstadoIncidencia interpretarEstado(String estado, Model model) {

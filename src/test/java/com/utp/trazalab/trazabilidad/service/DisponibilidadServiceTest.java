@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.utp.trazalab.monitor.MonitoreoService;
 import com.utp.trazalab.trazabilidad.model.EstadoComputadora;
 import com.utp.trazalab.trazabilidad.model.Ubicacion;
 import com.utp.trazalab.trazabilidad.repository.ComputadoraRepository;
@@ -24,7 +26,7 @@ import org.springframework.data.domain.Page;
 class DisponibilidadServiceTest {
     private final ComputadoraRepository computadoras = mock(ComputadoraRepository.class);
     private final UbicacionRepository ubicaciones = mock(UbicacionRepository.class);
-    private final DisponibilidadService disponibilidad = new DisponibilidadService(computadoras, ubicaciones, "Piura");
+    private final DisponibilidadService disponibilidad = new DisponibilidadService(computadoras, ubicaciones, mock(MonitoreoService.class), "Piura");
 
     @Test
     void fragmentoConAulaValidaConsultaSoloSuUbicacion() {
@@ -34,8 +36,8 @@ class DisponibilidadServiceTest {
         when(aula.getEdificio()).thenReturn("Torre A");
         when(aula.getPiso()).thenReturn(3);
         when(ubicaciones.findByIdAndSede_NombreIgnoreCase(42, "Piura")).thenReturn(Optional.of(aula));
-        when(computadoras.contarPorEstado(List.of(42))).thenReturn(Collections.singletonList(new Object[] {EstadoComputadora.OPERATIVA, 4L}));
-        when(computadoras.filtrarPorUbicaciones(eq(List.of(42)), eq(""), any(), any())).thenReturn(Page.empty());
+        when(computadoras.contarPorEstado(List.of(42))).thenReturn(Collections.singletonList(new Object[] {EstadoComputadora.OPERATIVA, 4L, false}));
+        when(computadoras.filtrarPorUbicaciones(eq(List.of(42)), eq(""), any(), anyBoolean(), any())).thenReturn(Page.empty());
 
         Map<String, Object> resultado = disponibilidad.consultarFragmento(42, "Torre A", 3, null, null, 0);
 

@@ -9,6 +9,32 @@
   letter-spacing: -0.025em;
 }
 
+.reportes-encabezado__identidad {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+
+.reportes-encabezado__identidad .flujo-encabezado__icono {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.reportes-encabezado__identidad h1 {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  font-weight: 700;
+}
+
+.reportes-encabezado__identidad p {
+  grid-column: 2;
+  grid-row: 2;
+}
+
 .reportes-vista h2,
 .reportes-vista h3,
 .reportes-vista p {

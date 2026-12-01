@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<body>
+  <dialog th:fragment="confirmacion" class="seguridad-dialogo" data-dialogo-confirmacion
+    aria-labelledby="titulo-dialogo-seguridad" aria-describedby="descripcion-dialogo-seguridad">
+    <form method="dialog" class="seguridad-dialogo__contenido">
+      <button class="btn-close seguridad-dialogo__cerrar" type="submit" value="cancelar" aria-label="Cerrar"></button>
+      <svg class="seguridad-dialogo__icono" data-dialogo-icono viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.4 2.8 8.2 7 10 4.2-1.8 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+      <h2 id="titulo-dialogo-seguridad" data-dialogo-titulo>Confirmar acción</h2>
+      <p id="descripcion-dialogo-seguridad" data-dialogo-descripcion></p>
+      <p class="small text-danger mb-0" data-dialogo-mensaje aria-live="polite" hidden></p>
+      <div class="seguridad-dialogo__acciones">
+        <button class="btn btn-outline-secondary" type="submit" value="cancelar" data-cancelar-dialogo autofocus>Cancelar</button>
+        <button class="btn btn-primary" type="button" data-ejecutar-accion>Confirmar y continuar</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+
+</html>

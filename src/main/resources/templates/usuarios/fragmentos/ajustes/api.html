@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<body>
+  <section th:fragment="api" id="contenido-api" class="tab-pane fade" role="tabpanel"
+    aria-labelledby="pestana-api" tabindex="0">
+    <div class="ajustes-columna">
+      <section class="card seguridad-ajuste" aria-labelledby="titulo-token">
+        <div class="card-body">
+          <header class="seguridad-ajuste__encabezado">
+            <span class="seguridad-ajuste__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 8h8m-8 4h8m-8 4h5"/></svg>
+            </span>
+            <div>
+              <h2 id="titulo-token">Token temporal</h2>
+              <p>Solo permite consultas. Vence en cinco minutos o al cerrar sesión.</p>
+            </div>
+          </header>
+
+          <div class="ajustes-api__acciones">
+            <button class="btn btn-primary" type="button" data-confirmar data-accion="emitir-token">Generar token</button>
+            <span class="small text-body-secondary">Puede requerir una passkey reciente.</span>
+          </div>
+
+          <div class="ajustes-api__token" data-token-contenedor hidden>
+            <label class="form-label" for="token-api">Token Bearer</label>
+            <div class="seguridad-secreto seguridad-secreto--compacto seguridad-secreto--acciones-inferiores">
+              <input class="form-control font-monospace" id="token-api" type="password" data-token-valor
+                aria-describedby="ayuda-token" autocomplete="off" spellcheck="false" readonly>
+              <div class="seguridad-secreto__acciones">
+                <button class="seguridad-secreto__accion" type="button" data-mostrar-token aria-pressed="false"
+                  aria-controls="token-api" aria-label="Mostrar token" title="Mostrar token">
+                  <svg data-icono-mostrar viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                  <svg data-icono-ocultar viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden><path d="m3 3 18 18M10.6 6.2A10 10 0 0 1 12 6c6.1 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.7M6.2 6.3C3.8 8 2.5 12 2.5 12s3.4 6 9.5 6c1.2 0 2.3-.3 3.3-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                </button>
+                <button class="seguridad-secreto__accion" type="button" data-copiar-token aria-label="Copiar token" title="Copiar token">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg>
+                </button>
+              </div>
+            </div>
+            <p id="ayuda-token" class="visually-hidden">El token se mantiene oculto hasta que elijas mostrarlo. Puedes copiarlo sin revelarlo.</p>
+          </div>
+
+          <p class="ajustes-api__nota mb-0">Uso: envía el token en <code>Authorization: Bearer</code>.</p>
+        </div>
+      </section>
+    </div>
+  </section>
+</body>
+
+</html>

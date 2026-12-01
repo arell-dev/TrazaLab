@@ -54,13 +54,14 @@ export const mostrarAviso = (mensaje) => {
 
   const estado = document.createElement("div");
   estado.className = "visually-hidden";
-  estado.setAttribute("role", "alert");
+  estado.setAttribute("role", "status");
+  estado.setAttribute("aria-live", "polite");
   estado.setAttribute("aria-atomic", "true");
 
   const aviso = document.createElement("div");
   aviso.className = "toast show app-toast";
   aviso.dataset.toast = "";
-  aviso.dataset.toastTemporal = "false";
+  aviso.dataset.toastTemporal = "true";
 
   const contenido = document.createElement("div");
   contenido.className = "d-flex align-items-center";

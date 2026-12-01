@@ -62,8 +62,12 @@ public interface ComputadoraRepository extends JpaRepository<Computadora, Intege
     @Query("""
             SELECT computadora
             FROM Computadora computadora
+            LEFT JOIN ModoMantenimientoMonitor modo ON modo.computadoraId = computadora.id
             WHERE computadora.ubicacion.id IN :ubicacionIds
-                AND computadora.estado IN :estados
+                AND (
+                    (computadora.estado IN :estados AND (computadora.estado <> com.utp.trazalab.trazabilidad.model.EstadoComputadora.OPERATIVA OR modo.id IS NULL))
+                    OR (:incluyeModo = true AND computadora.estado = com.utp.trazalab.trazabilidad.model.EstadoComputadora.OPERATIVA AND modo.id IS NOT NULL)
+                )
                 AND (
                     LOWER(computadora.codigoQr) LIKE LOWER(CONCAT('%', :busqueda, '%'))
                     OR LOWER(computadora.numeroSerie) LIKE LOWER(CONCAT('%', :busqueda, '%'))
@@ -71,7 +75,7 @@ public interface ComputadoraRepository extends JpaRepository<Computadora, Intege
                     OR LOWER(computadora.modelo) LIKE LOWER(CONCAT('%', :busqueda, '%'))
                 )
             """)
-    Page<Computadora> filtrarPorUbicaciones(@Param("ubicacionIds") Collection<Integer> ubicacionIds, @Param("busqueda") String busqueda, @Param("estados") Collection<EstadoComputadora> estados, Pageable pageable);
+    Page<Computadora> filtrarPorUbicaciones(@Param("ubicacionIds") Collection<Integer> ubicacionIds, @Param("busqueda") String busqueda, @Param("estados") Collection<EstadoComputadora> estados, @Param("incluyeModo") boolean incluyeModo, Pageable pageable);
 
     @Query("""
             SELECT DISTINCT computadora.ubicacion.id
@@ -83,10 +87,11 @@ public interface ComputadoraRepository extends JpaRepository<Computadora, Intege
     long countByUbicacion_IdIn(Collection<Integer> ubicacionIds);
 
     @Query("""
-            SELECT computadora.estado, COUNT(computadora)
+            SELECT computadora.estado, COUNT(computadora), CASE WHEN modo.id IS NOT NULL THEN true ELSE false END
             FROM Computadora computadora
+            LEFT JOIN ModoMantenimientoMonitor modo ON modo.computadoraId = computadora.id
             WHERE computadora.ubicacion.id IN :ubicacionIds
-            GROUP BY computadora.estado
+            GROUP BY computadora.estado, CASE WHEN modo.id IS NOT NULL THEN true ELSE false END
             """)
     List<Object[]> contarPorEstado(@Param("ubicacionIds") Collection<Integer> ubicacionIds);
 

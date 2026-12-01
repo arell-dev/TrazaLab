@@ -1,7 +1,8 @@
-import { iniciarSelectorEquipo } from "../componentes/selector-equipo.js";
+import { iniciarSelectorEquipoModal } from "../componentes/selector-equipo-modal.js";
 import { mostrarEquipoVerificado } from "./equipo-verificado.js";
 import { inicializarClasificacionSintoma } from "./clasificacion-sintoma.js";
-import { enfocarErrorFormulario, validarCampos } from "../componentes/validacion-formularios.js";
+import { enfocarErrorFormulario, limpiarErrorCampo, validarCampos } from "../componentes/validacion-formularios.js";
+import { iniciarPanelMonitoreo } from "../componentes/monitoreo.js";
 
 const inicializarContadores = () => {
   document.querySelectorAll("[data-caracteres-maximos]").forEach((campo) => {
@@ -34,6 +35,7 @@ const inicializarFormularioIncidencia = () => {
   const botonGuardar = formulario.querySelector("[data-step-submit]");
   const enlaceCancelar = formulario.querySelector("[data-step-cancel]");
   const entradaEquipo = formulario.querySelector("#codigoQr");
+  const activadorEquipo = formulario.querySelector("[data-abrir-equipo]");
   const selectorTipo = formulario.querySelector("#tipoFallaId");
   const selectorCategoriaSintoma = formulario.querySelector("[data-categoria-sintoma]");
   const entradaBusquedaSintoma = formulario.querySelector("[data-busqueda-sintoma]");
@@ -41,6 +43,7 @@ const inicializarFormularioIncidencia = () => {
   const entradaDescripcion = formulario.querySelector("#descripcion");
   const mensajeErrorEquipo = formulario.querySelector("[data-equipo-error]");
   const panelEquipo = formulario.querySelector("[data-equipo-resumen]");
+  const seleccionarMonitor = iniciarPanelMonitoreo(panelEquipo.querySelector("[data-monitoreo-panel]"));
   let pasoActual = 1;
   let consultaEquipo;
   let equipoVerificado = null;
@@ -107,6 +110,7 @@ const inicializarFormularioIncidencia = () => {
       ? "Continuar"
       : "Siguiente";
     panelEquipo.hidden = pasoActual !== 2 || !equipoVerificado;
+    seleccionarMonitor(panelEquipo.hidden ? null : equipoVerificado.codigoQr);
 
     if (pasoActual === paneles.length) {
       actualizarResumen();
@@ -149,7 +153,7 @@ const inicializarFormularioIncidencia = () => {
         return;
       }
       if (restaurar) {
-        selectorEquipo.mostrarSeleccion(equipo);
+        selectorEquipo.actualizarSeleccion(equipo.codigoQr, equipo.ubicacion);
         seleccionarEquipo(equipo);
         enfocarErrorFormulario(formulario);
       } else {
@@ -177,10 +181,18 @@ const inicializarFormularioIncidencia = () => {
     }
   };
 
-  const selectorEquipo = iniciarSelectorEquipo(formulario, (equipo) => {
-    seleccionarEquipo(equipo);
-    cargarDatosEquipo(equipo.codigoQr);
-  }, () => {
+  const selectorEquipo = iniciarSelectorEquipoModal({
+    codigoQr: entradaEquipo,
+    activador: activadorEquipo,
+    dialogo: document.querySelector("[data-selector-equipo-dialog]")
+  }, (equipo) => {
+    limpiarErrorCampo(activadorEquipo);
+    mensajeErrorEquipo.hidden = true;
+    if (equipo) {
+      seleccionarEquipo(equipo);
+      cargarDatosEquipo(equipo.codigoQr);
+      return;
+    }
     consultaEquipo?.abort();
     equipoVerificado = null;
     entradaEquipo.value = "";

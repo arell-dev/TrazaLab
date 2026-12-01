@@ -1,8 +1,12 @@
 import { inicializarUbicacion } from "../equipos/ubicacion.js";
 
-export function iniciarSelectorEquipoReporte({ codigoQr, activador, dialogo }, alSeleccionar) {
+export function iniciarSelectorEquipoModal({ codigoQr, activador, dialogo }, alSeleccionar) {
   const etiquetaSeleccion = activador.querySelector("[data-equipo-seleccionado]");
   const etiquetaUbicacion = activador.querySelector("[data-ubicacion-equipo]");
+  const descripcionesBase = (activador.getAttribute("aria-describedby") || "")
+    .split(/\s+/)
+    .filter((identificador) => identificador && identificador !== etiquetaUbicacion?.id);
+  const textoSinSeleccion = activador.dataset.equipoVacio || "Busca por código QR";
   const quitar = activador.parentElement.querySelector("[data-quitar-equipo]");
   const cerrar = dialogo.querySelector("[data-cerrar-equipo]");
   const entrada = dialogo.querySelector("[data-entrada-equipo]");
@@ -11,6 +15,7 @@ export function iniciarSelectorEquipoReporte({ codigoQr, activador, dialogo }, a
   const campoTorre = dialogo.querySelector("#edificio");
   const campoPiso = dialogo.querySelector("#piso");
   const campoAula = dialogo.querySelector("#ubicacion-id");
+  const formularioUbicacion = dialogo.querySelector("[data-ubicacion-selectores]");
   let temporizador;
   let consulta;
   let codigoSeleccionado = "";
@@ -34,13 +39,19 @@ export function iniciarSelectorEquipoReporte({ codigoQr, activador, dialogo }, a
     }
 
     codigoSeleccionado = codigoActual;
-    etiquetaSeleccion.textContent = codigoActual || "Busca por código QR";
-    etiquetaUbicacion.textContent = ubicacionSeleccionada;
-    etiquetaUbicacion.hidden = !ubicacionSeleccionada;
-    etiquetaUbicacion.title = ubicacionSeleccionada;
+    etiquetaSeleccion.textContent = codigoActual || textoSinSeleccion;
+    if (etiquetaUbicacion) {
+      etiquetaUbicacion.textContent = ubicacionSeleccionada;
+      etiquetaUbicacion.hidden = !ubicacionSeleccionada;
+      etiquetaUbicacion.title = ubicacionSeleccionada;
+    }
     quitar.hidden = !codigoActual;
-    if (ubicacionSeleccionada) {
-      activador.setAttribute("aria-describedby", etiquetaUbicacion.id);
+    const descripciones = [...descripcionesBase];
+    if (ubicacionSeleccionada && etiquetaUbicacion) {
+      descripciones.push(etiquetaUbicacion.id);
+    }
+    if (descripciones.length) {
+      activador.setAttribute("aria-describedby", descripciones.join(" "));
     } else {
       activador.removeAttribute("aria-describedby");
     }
@@ -48,6 +59,10 @@ export function iniciarSelectorEquipoReporte({ codigoQr, activador, dialogo }, a
   }
 
   function resumirUbicacion(equipo) {
+    if (!ubicacion) {
+      return equipo.ubicacion || "Ubicación sin registrar";
+    }
+
     const ubicacionActual = ubicacion.valores();
     const partes = [
       ubicacionActual.edificio ? campoTorre.selectedOptions[0]?.textContent.trim() : "",
@@ -121,7 +136,7 @@ export function iniciarSelectorEquipoReporte({ codigoQr, activador, dialogo }, a
   function programarBusqueda() {
     cancelarBusqueda();
     const texto = entrada.value.trim();
-    const ubicacionId = ubicacion.valores().ubicacionId;
+    const ubicacionId = ubicacion?.valores().ubicacionId ?? "";
     if (texto.length < 2) {
       mensaje.textContent = ubicacionId
         ? "Aula seleccionada. Escribe al menos dos caracteres del código de la PC."
@@ -133,7 +148,7 @@ export function iniciarSelectorEquipoReporte({ codigoQr, activador, dialogo }, a
     temporizador = window.setTimeout(() => buscar(texto, ubicacionId), 300);
   }
 
-  const ubicacion = inicializarUbicacion(programarBusqueda);
+  const ubicacion = formularioUbicacion ? inicializarUbicacion(programarBusqueda) : null;
 
   activador.addEventListener("click", () => {
     if (!dialogo.open) {

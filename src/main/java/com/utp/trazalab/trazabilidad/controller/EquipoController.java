@@ -20,14 +20,17 @@ import org.springframework.web.util.UriUtils;
 public class EquipoController {
     private final EquipoService equipos;
     private final HistorialService historialTecnico;
+    private final DisponibilidadService disponibilidad;
 
-    public EquipoController(EquipoService equipos, HistorialService historialTecnico) {
+    public EquipoController(EquipoService equipos, HistorialService historialTecnico, DisponibilidadService disponibilidad) {
         this.equipos = equipos;
         this.historialTecnico = historialTecnico;
+        this.disponibilidad = disponibilidad;
     }
 
     @GetMapping("/equipos/escaneo")
-    public String escaneo() {
+    public String escaneo(Model model) {
+        cargarOpcionesUbicacion(model);
         return "equipos/escaneo";
     }
 
@@ -42,6 +45,7 @@ public class EquipoController {
                 }
                 model.addAttribute("textoBusqueda", codigoQr.strip());
                 model.addAttribute("errorBusqueda", "No se encontró un equipo con ese código QR en la sede activa.");
+                cargarOpcionesUbicacion(model);
                 return "equipos/escaneo";
             }
         }
@@ -53,6 +57,7 @@ public class EquipoController {
         model.addAttribute("textoBusqueda", consulta);
         if (consulta.length() < 2 || consulta.length() > 100) {
             model.addAttribute("errorBusqueda", "Escribe entre 2 y 100 caracteres para buscar un equipo.");
+            cargarOpcionesUbicacion(model);
             return "equipos/escaneo";
         }
 
@@ -61,6 +66,7 @@ public class EquipoController {
             return abrirFicha(coincidencias.getFirst().codigoQr());
         }
         model.addAttribute("coincidencias", coincidencias);
+        cargarOpcionesUbicacion(model);
         return "equipos/escaneo";
     }
 
@@ -77,5 +83,9 @@ public class EquipoController {
 
     private String abrirFicha(String codigoQr) {
         return "redirect:/equipos/" + UriUtils.encodePathSegment(codigoQr, StandardCharsets.UTF_8);
+    }
+
+    private void cargarOpcionesUbicacion(Model model) {
+        model.addAllAttributes(disponibilidad.consultarOpcionesUbicacion());
     }
 }
